@@ -17,7 +17,7 @@ export async function GET(_req: NextRequest, ctx: { params: Promise<{ id: string
   // Ruxsat: topşiriq sahifasi bilan bir xil qoida (canViewTask).
   const t = await db.select({ regNum: tasks.registrationNumber }).from(tasks).where(eq(tasks.id, id)).limit(1);
   if (t.length === 0) return new NextResponse("not_found", { status: 404 });
-  const viewer = { id: session.user.id, email: session.user.email ?? "", position: session.user.position, departmentId: session.user.departmentId ?? null };
+  const viewer = { id: session.user.id, email: session.user.email ?? "", position: session.user.position };
   if (!(await canViewTask(viewer, id))) return new NextResponse("forbidden", { status: 403 });
 
   const { buildTaskDocumentPdf } = await import("@/lib/pdf/task-document");

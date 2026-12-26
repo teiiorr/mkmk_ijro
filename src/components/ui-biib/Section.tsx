@@ -2,13 +2,9 @@ import * as React from "react";
 import { cn } from "@/lib/utils";
 import { Link } from "@/i18n/navigation";
 import { IconArrowRight } from "@tabler/icons-react";
+import { Line } from "./Line";
 
-/**
- * BIIB kontent seksiyasi. Yuqori darajadagi bloklar `--section-gap` (48/64/96) ritmida
- * ajraladi (ota elementga `section-gap` beriladi). Sarlavha chapga tekis, jiddiy,
- * OLTIN EMAS (foydalanuvchi override'i). «Barchasi» — призрач tugma, kartalardan KEYIN,
- * oʻngga tekis.
- */
+/** Bölim: sarlavha çapda, amal öngda (bitta qatorda), «Barchasi» havolasi öngda, kartadan keyin. */
 export function Section({
   title,
   meta,
@@ -19,7 +15,7 @@ export function Section({
   className,
   children,
 }: {
-  title?: React.ReactNode;
+  title?: string;
   meta?: React.ReactNode;
   action?: React.ReactNode;
   seeAllHref?: string;
@@ -32,14 +28,10 @@ export function Section({
   return (
     <section className={cn("min-w-0", className)}>
       {(title || action) && (
-        <div className="section-header flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-          <div className="flex min-w-0 flex-wrap items-baseline gap-x-2.5 gap-y-1">
-            {title && (
-              <H className="font-[family-name:var(--font-ui)] text-[1.0625rem] font-bold tracking-tight text-balance text-[var(--ink)] sm:text-[1.1875rem]">
-                {title}
-              </H>
-            )}
-            {meta != null && <span className="t-micro tabular-nums text-[var(--ink-3)]">{meta}</span>}
+        <div className="mb-3.5 flex items-center justify-between gap-4">
+          <div className="flex min-w-0 items-baseline gap-x-2.5">
+            {title && <Line as={H} className="t-h2">{title}</Line>}
+            {meta != null && <span className="shrink-0 tabular-nums text-[var(--ink-3)]">{meta}</span>}
           </div>
           {action && <div className="shrink-0">{action}</div>}
         </div>
@@ -47,12 +39,9 @@ export function Section({
       {children}
       {seeAllHref && (
         <div className="mt-4 flex justify-end">
-          <Link
-            href={seeAllHref}
-            className="inline-flex items-center gap-1.5 rounded-[var(--radius-control)] px-3 py-2 t-label text-[var(--ink-2)] transition-colors hover:bg-[var(--surface-2)] hover:text-[var(--ink)]"
-          >
+          <Link href={seeAllHref} className="link inline-flex min-h-11 items-center gap-1.5">
             {seeAllLabel}
-            <IconArrowRight className="size-4" aria-hidden />
+            <IconArrowRight className="size-[18px]" aria-hidden />
           </Link>
         </div>
       )}

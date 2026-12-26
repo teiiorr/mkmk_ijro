@@ -1,4 +1,7 @@
 import { getLocale, getTranslations } from "next-intl/server";
+import { Link } from "@/i18n/navigation";
+import { Button } from "@/components/ui-biib/Button";
+import { BackToProjects } from "@/components/layout/nav/ProjectSections";
 import { PageHeader } from "@/components/ui-biib/PageHeader";
 import { MonthNav } from "@/components/calendar/month-nav";
 import { CalendarLegend, MonthGrid, type GridEvent } from "@/components/calendar/month-grid";
@@ -10,10 +13,7 @@ import { getCalendarEvents } from "@/server/queries/calendar";
 
 type SP = Promise<Record<string, string | string[] | undefined>>;
 
-/**
- * Umumiy kalendar: xodimning öz topşiriqlari (holat ranglari bilan), bosqiç muddatlari va
- * majlislar. Begona topşiriqlar bu yerda körinmaydi.
- */
+/** Loyihalar kalendari: loyiha va bosqiç muddatlari, xodim studiyalarga bergan topşiriqlar. */
 export default async function CalendarPage({ searchParams }: { searchParams: SP }) {
   const me = await requireUser();
   const locale = await getLocale();
@@ -24,24 +24,42 @@ export default async function CalendarPage({ searchParams }: { searchParams: SP 
 
   const now = new Date();
   const tr = t as unknown as EventsT;
-  const taskEvents = tasks.map((task) => taskEvent(task, { t: tr, subtitle: task.projectName, now }));
   const events: GridEvent[] = [
-    ...taskEvents,
-    ...markers.map((m, i) => ({ key: `m-${i}`, date: m.date, title: m.title, subtitle: m.subtitle, href: m.href, color: null, kind: m.type })),
+    ...markers.map((m) => ({
+      key: m.key,
+      date: m.date,
+      title: m.title,
+      subtitle: m.type === "project" ? t("calendar.projectDeadline") : m.subtitle,
+      href: m.href,
+      color: null,
+      kind: m.type,
+    })),
+    ...tasks.map((task) => taskEvent(task, { t: tr, subtitle: task.projectName, now, hrefBase: "/contractors/tasks" })),
   ];
 
   return (
     <div>
-      <PageHeader title={t("calendar.title")} />
-      <div className="flex min-w-0 flex-col gap-4 sm:gap-5">
-        <MonthNav
-          title={monthTitle(locale, month)}
-          prevHref={`/calendar?month=${shiftMonth(month, -1)}`}
-          nextHref={`/calendar?month=${shiftMonth(month, 1)}`}
-          todayHref={month === currentMonth() ? null : "/calendar"}
-          labels={{ today: t("calendar.today"), prev: t("calendar.prevMonth"), next: t("calendar.nextMonth") }}
-        />
-        <CalendarLegend items={stateLegend(tr)} />
+      <PageHeader
+        back={<BackToProjects />}
+        title={t("calendar.title")}
+        actions={
+          month !== currentMonth() && (
+            <Button asChild variant="glass">
+              <Link href="/calendar">{t("calendar.today")}</Link>
+            </Button>
+          )
+        }
+        tools={
+          <MonthNav
+            title={monthTitle(locale, month)}
+            prev={{ href: `/calendar?month=${shiftMonth(month, -1)}`, label: t("calendar.prevMonth") }}
+            next={{ href: `/calendar?month=${shiftMonth(month, 1)}`, label: t("calendar.nextMonth") }}
+          />
+        }
+      />
+      <div className="flex min-w-0 flex-col gap-5">
+        {/* Ranglar faqat topşiriqlarga tegişli: ular bölmasa, izoh ham kerak emas. */}
+        {tasks.length > 0 && <CalendarLegend items={stateLegend(tr)} />}
         <MonthGrid
           locale={locale}
           month={month}

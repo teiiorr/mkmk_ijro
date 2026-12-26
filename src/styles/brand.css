@@ -1,0 +1,229 @@
+/*
+ * Körinişning asosi: ranglar, orqa fon, logotip va yuklaniş ekrani.
+ *
+ *   Mavzu:     <html data-theme="dark"> yoki "light"
+ *   Fon rangi: <html data-tone="graphite | blue | green | violet | garnet">, atributsiz: oltin (asosiy)
+ *
+ * Har bir fonga panel, çiziq va matn ranglari tanlangan: matn kontrasti kamida 4,9:1.
+ * Oltin faqat mayda joylarda: belgi, raqam, tanlangan band. Asosiy tugma va havola kök.
+ */
+
+/* ---------- Tungi mavzu ---------- */
+:root {
+  color-scheme: dark;
+  --bg: #090705; --surface: #181511; --surface-2: #282521; --line: #36332e; --line-strong: #74716b;
+  --ink: #f7f6f4; --ink-2: #d9d5cd; --ink-3: #bab5ab;
+  --ray: #2d2416; --ray-2: #211b13;
+
+  --tint: #2c63cb; --tint-hover: #3a71da; --on-tint: #ffffff;
+  --link: #8cc0ff; --link-hover: #b7d7ff; --focus: #8cc0ff;
+  --accent-text: #dabb84; --accent: #dabb84; --on-accent: #17130c;
+  --logo: #d2ae6d;
+
+  --success: #5fcf98; --warning: #f3a64a; --danger: #ff8a86; --info: #8cc0ff;
+  --success-fill: #1c7a4c; --danger-fill: #bb3038;
+
+  --lit: 255 255 255;
+  --glass: rgb(var(--lit) / 0.06);
+  --glass-edge: rgb(var(--lit) / 0.17);
+  --glass-lit: rgb(var(--lit) / 0.62);
+  /* Qiyilgan burçakdagi yoruğlik va şişadagi yöl. */
+  --glass-cut: rgb(var(--lit) / 0.5);
+  --glass-band: rgb(255 255 255 / 0.05);
+  --scrim: rgb(5 4 3 / 0.68);
+  --shadow-1: 0 1px 2px rgb(0 0 0 / 0.35);
+  --shadow-2: 0 8px 22px rgb(0 0 0 / 0.42);
+  --shadow-3: 0 18px 48px rgb(0 0 0 / 0.55);
+
+  --chart-done: #2f9e62; --chart-active: #4f7df0; --chart-hold: #d08a1c; --chart-idle: #7d7a74;
+  --art-1-text: #f19bbd; --art-2-text: #dabb84; --art-3-text: #5fcf98;
+  --art-4-text: #6fd3d3; --art-5-text: #8cc0ff; --art-6-text: #ff8a86;
+}
+:root[data-tone="graphite"] {
+  --bg: #070708; --surface: #161719; --surface-2: #262729; --line: #343537; --line-strong: #737475;
+  --ink-2: #d3d5d9; --ink-3: #b2b5bb; --ray: #212124; --ray-2: #1a1a1c;
+}
+:root[data-tone="blue"] {
+  --bg: #05080f; --surface: #101624; --surface-2: #1f2533; --line: #2b3240; --line-strong: #646c7c;
+  --ink-2: #cfd7e5; --ink-3: #aeb8ca; --ray: #15233d; --ray-2: #101a30;
+}
+:root[data-tone="green"] {
+  --bg: #050a08; --surface: #0f1a15; --surface-2: #1e2a24; --line: #2b3731; --line-strong: #64736c;
+  --ink-2: #cedbd4; --ink-3: #abbcb3; --ray: #123026; --ray-2: #0e231c;
+}
+:root[data-tone="violet"] {
+  --bg: #09070f; --surface: #171322; --surface-2: #262231; --line: #332f3f; --line-strong: #6d687a;
+  --ink-2: #d6d2e2; --ink-3: #b7b1c8; --ray: #261d3f; --ray-2: #1c1630;
+}
+:root[data-tone="garnet"] {
+  --bg: #0d0608; --surface: #1f1115; --surface-2: #2f2024; --line: #3c2d31; --line-strong: #79686c;
+  --ink-2: #e0d2d5; --ink-3: #c5b1b6; --ray: #38161f; --ray-2: #2a1118;
+}
+
+/* ---------- Kunduzgi mavzu: bironta qora doğ yöq ---------- */
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg: #efece5; --surface: #fcfbf8; --surface-2: #f0efec; --line: #dbdad6; --line-strong: #88857f;
+  --ink: #15161a; --ink-2: #3a372f; --ink-3: #615d53;
+  --ray: #fffefb; --ray-2: #f8f5ee;
+
+  --tint: #0b57c9; --tint-hover: #0a4bab;
+  --link: #0b57c9; --link-hover: #083f92; --focus: #0b57c9;
+  --accent-text: #7d5d22; --accent: #7d5d22; --on-accent: #ffffff;
+  --logo: #7d5d22;
+
+  --success: #14693f; --warning: #8f4a00; --danger: #ae1f33; --info: #0b57c9;
+  --success-fill: #17714b; --danger-fill: #b0213a;
+
+  --lit: 21 22 26;
+  --glass: rgb(255 255 255 / 0.62);
+  --glass-edge: rgb(var(--lit) / 0.17);
+  --glass-lit: rgb(var(--lit) / 0.6);
+  --glass-cut: rgb(var(--lit) / 0.3);
+  --glass-band: rgb(255 255 255 / 0.5);
+  --scrim: rgb(74 66 50 / 0.42);
+  --shadow-1: 0 1px 2px rgb(74 60 30 / 0.07);
+  --shadow-2: 0 8px 22px rgb(74 60 30 / 0.12);
+  --shadow-3: 0 18px 48px rgb(74 60 30 / 0.18);
+
+  --chart-done: #15803d; --chart-active: #2563eb; --chart-hold: #c96a06; --chart-idle: #8f8b82;
+  --art-1-text: #a82a62; --art-2-text: #7d5d22; --art-3-text: #14693f;
+  --art-4-text: #0e6767; --art-5-text: #0b57c9; --art-6-text: #ae1f33;
+}
+:root[data-theme="light"][data-tone="graphite"] {
+  --bg: #e9ebef; --surface: #f9fafc; --surface-2: #edeef1; --line: #d8d9dd; --line-strong: #83878d;
+  --ink-2: #343a43; --ink-3: #58606c; --ray: #ffffff; --ray-2: #f6f7f9;
+}
+:root[data-theme="light"][data-tone="blue"] {
+  --bg: #e2e9f6; --surface: #f6f9fe; --surface-2: #eaedf3; --line: #d4d8e0; --line-strong: #7f8693;
+  --ink-2: #2f394b; --ink-3: #525e74; --ray: #fcfdff; --ray-2: #f1f5fc;
+}
+:root[data-theme="light"][data-tone="green"] {
+  --bg: #e1ece6; --surface: #f5faf7; --surface-2: #e9efeb; --line: #d3dad6; --line-strong: #7e8983;
+  --ink-2: #2f3d36; --ink-3: #52625a; --ray: #fbfefc; --ray-2: #f0f7f3;
+}
+:root[data-theme="light"][data-tone="violet"] {
+  --bg: #e9e5f5; --surface: #f9f7fd; --surface-2: #edebf2; --line: #d8d6de; --line-strong: #868191;
+  --ink-2: #393349; --ink-3: #5f5873; --ray: #fefdff; --ray-2: #f6f3fc;
+}
+:root[data-theme="light"][data-tone="garnet"] {
+  --bg: #f4e6e9; --surface: #fdf7f8; --surface-2: #f2ebec; --line: #ded5d7; --line-strong: #908083;
+  --ink-2: #473035; --ink-3: #72555b; --ray: #fffdfd; --ray-2: #fcf3f5;
+}
+
+/* ---------- Orqa fon ----------
+   Lentalar rasmi rangsiz niqob, rangni --ray beradi. Qatlam ekranga mahkamlangan va qimirlamaydi, şuning
+   uçun Safari'da titramaydi. Balandlik lvh'da: brauzer paneli yaşiringanda pastda böş yöl qolmaydi. */
+:root {
+  --ribbon: url("/brand/backgrounds/ribbon-p.avif");
+  --ribbon-w: calc(100lvh * 1080 / 2340);
+  --paint: linear-gradient(200deg, var(--ray), var(--ray-2) 55%, var(--ray));
+}
+@media (min-aspect-ratio: 1/1) {
+  :root {
+    --ribbon: url("/brand/backgrounds/ribbon-l.avif");
+    --ribbon-w: calc(100lvh * 2400 / 1440);
+  }
+}
+html { background: var(--bg); }
+body { background: transparent; }
+body::before, .splash::before, .app-bar::after {
+  content: "";
+  pointer-events: none;
+  background: var(--paint);
+  -webkit-mask: var(--ribbon) 50% 0 / max(100%, var(--ribbon-w)) auto no-repeat;
+  mask: var(--ribbon) 50% 0 / max(100%, var(--ribbon-w)) auto no-repeat;
+}
+body::before { position: fixed; z-index: -1; inset: 0 0 auto; height: 100vh; height: 100lvh; }
+
+/* Yuqori panel şu fonning davomi: sahifa uning tagidan ötadi, lekin orqada na tuman, na doğ körinadi.
+   Blur yöq, aylantirganda Safari qiynalmaydi. */
+.app-bar { isolation: isolate; border-bottom: 1px solid var(--line); }
+.app-bar::before, .app-bar::after { position: absolute; z-index: -1; inset: 0; }
+.app-bar::before { content: ""; background: var(--bg); }
+
+/* ---------- Logotip ---------- Tungi fonda oltin, kunduzgi fonda bronza. Çözilmaydi va soya olmaydi. */
+.brand-mark {
+  display: block;
+  flex: none;
+  background: var(--logo);
+  -webkit-mask: var(--logo-row) 0 50% / auto 100% no-repeat;
+  mask: var(--logo-row) 0 50% / auto 100% no-repeat;
+  forced-color-adjust: none;
+}
+.brand-mark[data-variant="row"] { height: 22px; aspect-ratio: 6111 / 1000; }
+.brand-mark[data-variant="column"] {
+  width: 208px;
+  aspect-ratio: 3389 / 2006;
+  -webkit-mask: var(--logo-column) 50% / contain no-repeat;
+  mask: var(--logo-column) 50% / contain no-repeat;
+}
+
+/* Sarlavhadagi plaşka: hamma sahifada bitta joyda, bosilsa boş sahifa oçiladi. */
+.brand-plate {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  height: 44px;
+  --cut: 11px;
+  --fill: var(--glass);
+  --rim: var(--glass-edge);
+  --rim-cut: var(--glass-cut);
+  --band: var(--glass-band);
+  padding-inline: 16px 18px;
+  border-radius: 8px;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 160ms var(--ease-ui);
+}
+.brand-plate:active { transform: scale(0.98); }
+@media (hover: hover) { .brand-plate:hover { --edge: 1.5px; --rim: var(--glass-lit); } }
+@media (min-width: 768px) {
+  .brand-plate { height: 48px; }
+  .brand-plate .brand-mark { height: 24px; }
+}
+/* Juda tor ekran: yozuv siqilmaydi, faqat yölbars qoladi. */
+@media (max-width: 359.98px) {
+  .brand-plate { padding-inline: 13px; }
+  .brand-plate .brand-mark { height: 24px; aspect-ratio: 1450 / 1000; }
+}
+
+/* ---------- Yuklaniş ekrani ----------
+   Faqat birinçi oçilişda. Ilova tayyor bölişi bilan ketadi; nimadir yuklanmasa, 4 soniyada özi ketadi. */
+.splash {
+  position: fixed;
+  z-index: 100;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: var(--bg);
+  animation: splash-timeout 260ms ease-in 4s forwards;
+}
+.splash::before { position: absolute; inset: 0; }
+.splash .brand-mark { position: relative; width: min(58vw, 250px); animation: splash-logo 420ms var(--ease-out) 60ms backwards; }
+html[data-ready] .splash { animation: splash-leave 240ms ease-in forwards; }
+html[data-opened] .splash { display: none; }
+@keyframes splash-logo { from { opacity: 0; transform: scale(0.97); } }
+@keyframes splash-timeout { to { opacity: 0; visibility: hidden; } }
+@keyframes splash-leave { to { opacity: 0; visibility: hidden; } }
+@media (prefers-reduced-motion: reduce) {
+  .splash { animation-delay: 4s !important; }
+  html[data-ready] .splash { animation-delay: 0s !important; }
+}
+
+/* ---------- Fon rangini tanlaş ---------- */
+.tone-dot { display: block; width: 28px; height: 28px; border-radius: 50%; background: var(--dot); }
+.tone-dot[data-value="gold"] { --dot: #c9ac7c; }
+.tone-dot[data-value="graphite"] { --dot: #969ca6; }
+.tone-dot[data-value="blue"] { --dot: #5c86dc; }
+.tone-dot[data-value="green"] { --dot: #4ea07a; }
+.tone-dot[data-value="violet"] { --dot: #8c74d6; }
+.tone-dot[data-value="garnet"] { --dot: #c4566a; }
+.tone-option { display: grid; place-items: center; height: 44px; border-radius: var(--radius-control); -webkit-tap-highlight-color: transparent; }
+.tone-option .tone-dot { box-shadow: 0 0 0 3px var(--surface), 0 0 0 4.5px transparent; transition: box-shadow 180ms var(--ease-ui); }
+.tone-option[aria-checked="true"] .tone-dot { box-shadow: 0 0 0 3px var(--surface), 0 0 0 5px var(--ink); }
+@media (hover: hover) { .tone-option:hover:not([aria-checked="true"]) .tone-dot { box-shadow: 0 0 0 3px var(--surface), 0 0 0 4.5px var(--line-strong); } }
+
+@media print {
+  body::before, .splash, .app-bar::before, .app-bar::after { content: none; display: none; }
+  .brand-mark { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}

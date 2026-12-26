@@ -1,14 +1,13 @@
 import { getTranslations, getLocale } from "next-intl/server";
-import { SmoothImage } from "@/components/ui/smooth-image";
+import { StudioLogo } from "@/components/contractor/studio-list";
 import { Section } from "@/components/ui-biib/Section";
 import { Card } from "@/components/ui-biib/Card";
-import { Rows, Row } from "@/components/ui-biib/Rows";
+import { Rows, Row, RowText } from "@/components/ui-biib/Rows";
+import { Status } from "@/components/ui-biib/Status";
 import { formatDate } from "@/lib/dates";
 
 type Stage = { stageId: string; projectId: string; projectName: string; stageName: string; submittedAt: Date | string | null; submittedByName: string | null };
 type Group = { studioId: string; studioName: string; studioLogo: string | null; oldestSubmittedAt: Date | string | null; stages: Stage[] };
-
-const initial = (name: string) => name.trim().charAt(0).toUpperCase() || "?";
 
 /** "Sizni kutmoqda" — tashkilot koʻrigini kutayotgan studiya topshiriqlari, eng eskisi birinchi.
  *  BIIB grammatikasi: bitta seksiya, sarlavha + sarhisob meta, ichida qattiq karta va
@@ -27,30 +26,18 @@ export async function ReviewQueuePanel({ groups }: { groups: Group[] }) {
   return (
     <Section
       title={t("contractors.reviewQueue.title")}
-      meta={<span className="text-[var(--warning)]">{total}</span>}
+      meta={<Status tone="warning">{total}</Status>}
     >
-      <Card bare className="px-5 sm:px-6">
+      <Card>
         <Rows>
           {items.map((s) => (
             <Row key={s.stageId} href={`/contractors/${s.studioId}?review=${s.projectId}`}>
-              <div className="grid size-9 shrink-0 place-items-center overflow-hidden rounded-full bg-[var(--surface-2)]">
-                {s.studioLogo ? (
-                  <SmoothImage src={s.studioLogo} alt={s.studioName} className="size-full object-cover" />
-                ) : (
-                  <span className="t-micro font-bold text-[var(--ink-3)]">{initial(s.studioName)}</span>
-                )}
-              </div>
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-[0.9375rem] font-medium text-[var(--ink)]">
-                  {s.projectName}
-                  <span className="font-normal text-[var(--ink-3)]">{`, ${s.stageName}`}</span>
-                </p>
-                <p className="mt-0.5 truncate t-small text-[var(--ink-3)]">
-                  {s.studioName}
-                  {s.submittedAt ? `, ${t("contractors.reviewQueue.submitted")} ${formatDate(s.submittedAt, locale)}` : ""}
-                  {s.submittedByName ? `, ${s.submittedByName}` : ""}
-                </p>
-              </div>
+              <StudioLogo url={s.studioLogo} />
+              <RowText
+                title={s.projectName}
+                sub={[s.stageName, s.studioName, s.submittedByName].filter(Boolean).join(", ")}
+                aside={s.submittedAt ? formatDate(s.submittedAt, locale) : undefined}
+              />
             </Row>
           ))}
         </Rows>

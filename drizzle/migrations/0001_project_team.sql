@@ -1,0 +1,16 @@
+CREATE TABLE "project_team_members" (
+	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+	"project_id" uuid NOT NULL,
+	"role" varchar(40) NOT NULL,
+	"full_name" varchar(255) NOT NULL,
+	"phone" varchar(50),
+	"order_index" integer DEFAULT 0 NOT NULL,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL
+);
+--> statement-breakpoint
+ALTER TABLE "projects" ADD COLUMN "legal_basis" text;--> statement-breakpoint
+ALTER TABLE "projects" ADD COLUMN "contact_phone" varchar(100);--> statement-breakpoint
+ALTER TABLE "projects" ADD COLUMN "contact_note" varchar(255);--> statement-breakpoint
+ALTER TABLE "projects" ADD COLUMN "funding_source" varchar(20);--> statement-breakpoint
+ALTER TABLE "project_team_members" ADD CONSTRAINT "project_team_members_project_id_projects_id_fk" FOREIGN KEY ("project_id") REFERENCES "public"."projects"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+CREATE INDEX "project_team_members_project_idx" ON "project_team_members" USING btree ("project_id");

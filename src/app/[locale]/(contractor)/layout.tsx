@@ -25,6 +25,7 @@ import {
   IconCoins as Coins,
   IconFiles as Files,
 } from "@tabler/icons-react";
+import { Line } from "@/components/ui-biib/Line";
 
 export default async function ContractorLayout({ children }: { children: React.ReactNode }) {
   const session = await auth();
@@ -39,8 +40,8 @@ export default async function ContractorLayout({ children }: { children: React.R
     const tone: StatusTone = company[0].status === "rejected" ? "danger" : company[0].status === "pending" ? "warning" : "neutral";
     return (
       <SessionProvider>
-        <div className="min-h-screen flex flex-col">
-          <Header userName={company.length > 0 ? company[0].name : session.user.fullName} avatarUrl={me?.avatarUrl} rawName />
+        <div className="flex min-h-svh flex-col">
+          <Header portal="studio" userName={company.length > 0 ? company[0].name : session.user.fullName} avatarUrl={me?.avatarUrl} />
           <main className="flex-1 flex items-center justify-center p-6">
             <Card className="max-w-md text-center">
               <Heading level={1} size="h2" align="center">{t("contractor.accountUnderReview")}</Heading>
@@ -73,7 +74,7 @@ export default async function ContractorLayout({ children }: { children: React.R
     { href: "/contractor/documents", icon: Files, label: t("nav.documents") },
     { href: "/contractor/settings", icon: Settings, label: t("nav.settings") },
   ];
-  const menuLinks = [{ href: "/contractor/profile", label: t("nav.profile") }];
+  const menuLinks = [{ key: "profile", href: "/contractor/profile", label: t("nav.profile") }];
   const unread = await getContractorUnreadCount(session.user.id);
 
   return (
@@ -86,25 +87,25 @@ export default async function ContractorLayout({ children }: { children: React.R
       </a>
       <RouteProgress />
       {/* overflow-x-clip: hujjat kengligi hech qachon ekrandan oshmaydi (sticky buzilmaydi). */}
-      <div className="min-h-screen flex flex-col pb-[calc(6rem+env(safe-area-inset-bottom))] md:pb-0 relative overflow-x-clip">
-        <Header userName={company.length > 0 ? company[0].name : session.user.fullName} avatarUrl={me?.avatarUrl} rawName menuLinks={menuLinks} />
+      <div className="app-shell">
+        <Header portal="studio" userName={company.length > 0 ? company[0].name : session.user.fullName} avatarUrl={me?.avatarUrl} menuLinks={menuLinks} />
         <div className="flex flex-1 max-w-[1500px] w-full mx-auto">
           <aside className="hidden md:block w-[272px] shrink-0">
-            <Card bare className="sticky top-[88px] m-4 p-2">
+            <Card bare className="sticky top-[calc(var(--header-h)+1.25rem)] m-4 p-2.5">
               <nav className="space-y-0.5">
                 {NAV.map(({ href, icon: Icon, label }) => (
-                  <Link key={href} href={href} className="flex items-center gap-3 rounded-[var(--radius-control)] px-4 h-11 t-label text-[var(--ink-2)] hover:text-[var(--ink)] hover:bg-[var(--surface-2)] transition-colors">
-                    <Icon className="size-5 shrink-0" /> <span className="flex-1 truncate">{label}</span>
+                  <Link key={href} href={href} className="nav-row">
+                    <Icon className="nav-row-icon size-5 shrink-0" stroke={1.75} /> <Line className="flex-1">{label}</Line>
                     {href === "/contractor/chats" && unread > 0 && (
-                      <span className="shrink-0 t-micro font-bold tabular-nums text-[var(--tint)]">{unread > 99 ? "99+" : unread}</span>
+                      <span className="nav-count">{unread > 99 ? "99+" : unread}</span>
                     )}
                   </Link>
                 ))}
               </nav>
             </Card>
           </aside>
-          <main id="main" tabIndex={-1} className="flex-1 px-3 sm:px-4 md:px-6 lg:px-8 py-5 sm:py-6 md:py-8 min-w-0 flex flex-col focus:outline-none">
-            <div className="flex-1">{children}</div>
+          <main id="main" tabIndex={-1} className="flex min-w-0 flex-1 flex-col px-4 py-5 focus:outline-none sm:py-6 md:px-6 md:py-8 lg:px-8">
+            <div data-page className="flex-1">{children}</div>
             <AppFooter />
           </main>
         </div>

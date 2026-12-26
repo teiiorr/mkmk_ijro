@@ -1,20 +1,25 @@
 "use client";
+
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { toast } from "sonner";
-import { IconActivityHeartbeat as Pulse, IconPencil as Pencil } from "@tabler/icons-react";
-import { Button } from "@/components/ui/button";
-import { Textarea } from "@/components/ui/textarea";
+import { IconPencil } from "@tabler/icons-react";
+import { Button } from "@/components/ui-biib/Button";
+import { Card } from "@/components/ui-biib/Card";
+import { Field } from "@/components/ui-biib/Field";
+import { Section } from "@/components/ui-biib/Section";
+import { Textarea } from "@/components/ui-biib/Textarea";
 import { timeAgo } from "@/lib/dates";
+import { processLines } from "@/lib/projects/process";
+import { cn } from "@/lib/utils";
 import { updateProjectCurrentStatus } from "@/server/actions/studio";
 
 export type LastStatusUpdate = { byName: string | null; at: Date | string; byStudio: boolean } | null;
 
 /**
- * "Joriy holat" — studiya (yoki ruxsati bor xodim) loyihaning hozirgi holatini yozadi.
- * Matn projects.current_status'ga tushadi: xodimlar uni loyiha sahifasida va
- * bosh sahifadagi "Joriy holat" vidjetida darhol ko'radi.
+ * "Jarayon": loyiha bilan nima bölgani qadamma-qadam, oxirgisi (hozirgi holat) ajralib turadi.
+ * Xodim ham, studiya ham yozadi; matn projects.current_status da, har bir qatori bitta qadam.
  */
 export function CurrentStatusEditor({
   projectId,
@@ -33,12 +38,17 @@ export function CurrentStatusEditor({
   const [editing, setEditing] = useState(false);
   const [value, setValue] = useState(text ?? "");
   const [pending, start] = useTransition();
+  const steps = processLines(text);
 
-  function save() {
+  function save(event: React.FormEvent) {
+    event.preventDefault();
     start(async () => {
       try {
         const r = await updateProjectCurrentStatus({ projectId, text: value });
-        if (!r.ok) { toast.error(t(`common.actionErrors.${r.error}` as "common.actionErrors.not_found")); return; }
+        if (!r.ok) {
+          toast.error(t(`common.actionErrors.${r.error}` as "common.actionErrors.not_found"));
+          return;
+        }
         toast.success(t("studio.currentStatus.saved"));
         setEditing(false);
         router.refresh();
@@ -49,60 +59,66 @@ export function CurrentStatusEditor({
   }
 
   return (
-    <div className="rounded-2xl border border-[var(--primary)]/25 bg-[var(--primary-soft)] p-4 sm:p-5">
-      <div className="flex items-start gap-3">
-        <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-[var(--primary)] text-white">
-          <Pulse className="size-5" />
-        </span>
-        <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h3 className="text-base font-bold">{t("studio.currentStatus.title")}</h3>
-            {canEdit && !editing && (
-              <Button size="sm" variant="outline" onClick={() => { setValue(text ?? ""); setEditing(true); }}>
-                <Pencil className="size-4" /> {t("studio.currentStatus.edit")}
+    <Section
+      title={t("studio.currentStatus.title")}
+      action={
+        canEdit &&
+        !editing && (
+          <Button
+            variant="glass"
+            size="40"
+            icon={IconPencil}
+            onClick={() => {
+              setValue(text ?? "");
+              setEditing(true);
+            }}
+          >
+            {t("studio.currentStatus.edit")}
+          </Button>
+        )
+      }
+    >
+      <Card>
+        {editing ? (
+          <form onSubmit={save} className="flex flex-col gap-4">
+            <Field id={`process-${projectId}`} label={t("studio.currentStatus.title")} hint={t("studio.currentStatus.hint")}>
+              {(control) => <Textarea {...control} value={value} onChange={(e) => setValue(e.target.value)} rows={8} maxLength={5000} placeholder={t("studio.currentStatus.placeholder")} />}
+            </Field>
+            <div className="flex justify-end gap-2">
+              <Button variant="ghost" onClick={() => setEditing(false)} disabled={pending}>
+                {t("common.cancel")}
               </Button>
-            )}
-          </div>
-
-          {editing ? (
-            <div className="mt-3 space-y-3">
-              <p className="text-xs text-[var(--muted)]">{t("studio.currentStatus.hint")}</p>
-              <Textarea
-                value={value}
-                onChange={(e) => setValue(e.target.value)}
-                rows={4}
-                maxLength={2000}
-                autoFocus
-                placeholder={t("studio.currentStatus.placeholder")}
-              />
-              <div className="flex flex-wrap items-center justify-end gap-2">
-                <span className="mr-auto text-xs tabular-nums text-[var(--subtle)]">{value.length}/2000</span>
-                <Button size="sm" variant="ghost" onClick={() => setEditing(false)} disabled={pending}>
-                  {t("studio.currentStatus.cancel")}
-                </Button>
-                <Button size="sm" onClick={save} disabled={pending}>
-                  {t("studio.currentStatus.save")}
-                </Button>
-              </div>
+              <Button type="submit" loading={pending}>
+                {t("common.save")}
+              </Button>
             </div>
-          ) : text?.trim() ? (
-            <p className="mt-2 whitespace-pre-wrap break-words text-sm leading-relaxed">{text}</p>
-          ) : (
-            <p className="mt-2 text-sm italic text-[var(--muted)]">{t("studio.currentStatus.empty")}</p>
-          )}
+          </form>
+        ) : steps.length > 0 ? (
+          <ol className="stagger flex flex-col">
+            {steps.map((step, i) => {
+              const last = i === steps.length - 1;
+              return (
+                <li key={i} className="grid grid-cols-[1rem_minmax(0,1fr)] gap-x-3">
+                  <span aria-hidden className="flex flex-col items-center">
+                    <span className={cn("mt-2 size-2.5 shrink-0 rounded-full", last ? "bg-[var(--success)]" : "bg-[var(--line-strong)]")} />
+                    {!last && <span className="w-px flex-1 bg-[var(--line-strong)]" />}
+                  </span>
+                  <p className={cn("text-pretty break-words", last ? "font-medium text-[var(--ink)]" : "pb-4 text-[var(--ink-2)]")}>{step}</p>
+                </li>
+              );
+            })}
+          </ol>
+        ) : (
+          <p className="text-[var(--ink-2)]">{t("studio.currentStatus.empty")}</p>
+        )}
 
-          {!editing && lastUpdate && (
-            <p className="mt-2 text-xs text-[var(--muted)]">
-              {lastUpdate.byStudio && (
-                <span className="mr-1.5 inline-flex rounded-md bg-[var(--primary)] px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white">
-                  {t("studio.currentStatus.byStudio")}
-                </span>
-              )}
-              {t("studio.currentStatus.updatedBy", { name: lastUpdate.byName ?? "—", time: timeAgo(lastUpdate.at, locale) })}
-            </p>
-          )}
-        </div>
-      </div>
-    </div>
+        {!editing && lastUpdate && (
+          <p className="t-small mt-4 border-t border-[var(--line)] pt-3 text-[var(--ink-3)]">
+            {lastUpdate.byStudio && `${t("studio.currentStatus.byStudio")}: `}
+            {t("studio.currentStatus.updatedBy", { name: lastUpdate.byName ?? t("common.notSpecified"), time: timeAgo(lastUpdate.at, locale) })}
+          </p>
+        )}
+      </Card>
+    </Section>
   );
 }

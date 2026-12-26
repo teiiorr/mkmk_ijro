@@ -4,7 +4,7 @@ import { useTranslations } from "next-intl";
 import { toast } from "sonner";
 import { IconCircleCheck } from "@tabler/icons-react";
 import { Card } from "@/components/ui-biib/Card";
-import { Textarea } from "@/components/ui/textarea";
+import { Textarea } from "@/components/ui-biib/Textarea";
 import { Button } from "@/components/ui-biib/Button";
 import { submitStandup } from "@/server/actions/standup";
 import type { MyStandup } from "@/server/queries/standup";

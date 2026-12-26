@@ -1,11 +1,12 @@
 import "server-only";
-import { and, asc, desc, eq, gte, ilike, inArray, isNull, lte, ne, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, ilike, inArray, isNotNull, isNull, lte, ne, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { db } from "@/lib/db";
 import {
   projects,
   projectCurators,
   projectStudios,
+  projectTeamMembers,
   projectTypes,
   projectStages,
   stageDocuments,
@@ -18,6 +19,8 @@ import {
   tasks,
 } from "@/lib/db/schema";
 import { stageTurn } from "@/lib/projects/progress";
+import { sortTeam } from "@/lib/projects/team-roles";
+import { LIVE_PROJECT } from "@/server/queries/dashboards";
 import { fetchCompanyStudioProjectIds } from "@/server/queries/studio";
 import { queryVariants } from "@/lib/search-layout";
 
@@ -27,6 +30,10 @@ import { queryVariants } from "@/lib/search-layout";
  * tiklansa, avvalgi loyihalarida yana chiqadi.
  */
 export const NOT_ARCHIVED = ne(users.status, "archived");
+
+/** Studiya loyihalari: asosiy studiya yoki hamkor (project_studios) sifatida. */
+const studioProjects = (companyId: string, jointIds: string[]) =>
+  or(eq(projects.externalCompanyId, companyId), jointIds.length ? inArray(projects.id, jointIds) : undefined);
 
 /**
  * Loyihaning barcha kuratorlari (avatar + ism), tartiblangan holda. Boğlovçi jadval
@@ -120,7 +127,15 @@ export async function listProjects(f: ProjectFilters, locale?: string, take = 20
     // Klaviatura joylashuvini sezmaydi: asl + almashtirilgan (RU<->US) variant har bir ustunda.
     const patterns = queryVariants(f.search).map((v) => `%${v}%`);
     if (patterns.length) {
-      conds.push(or(...patterns.flatMap((s) => [ilike(projects.name, s), ilike(projects.description, s)])));
+      conds.push(
+        or(
+          ...patterns.flatMap((s) => [
+            ilike(projects.name, s),
+            sql`exists (select 1 from project_team_members tm where tm.project_id = ${projects.id} and tm.full_name ilike ${s})`,
+            sql`exists (select 1 from project_studios ps join external_companies c on c.id = ps.company_id where ps.project_id = ${projects.id} and c.name ilike ${s})`,
+          ]),
+        ),
+      );
     }
   }
   if (f.status) conds.push(eq(projects.status, f.status));
@@ -154,6 +169,14 @@ export async function listProjects(f: ProjectFilters, locale?: string, take = 20
       genre: projects.genre,
       curatorName: users.fullName,
       companyName: externalCompanies.name,
+      budget: projects.budget,
+      budgetCurrency: projects.budgetCurrency,
+      fundingSource: projects.fundingSource,
+      currentStatus: projects.currentStatus,
+      directors: sql<string | null>`(select string_agg(tm.full_name, ', ' order by tm.order_index) from project_team_members tm where tm.project_id = ${projects.id} and tm.role = 'director')`,
+      studios: sql<string | null>`(select string_agg(c.name, ', ' order by ps.order_index) from project_studios ps join external_companies c on c.id = ps.company_id where ps.project_id = ${projects.id})`,
+      planned: sql<string>`coalesce((select sum(s.planned_amount) from project_stages s where s.project_id = ${projects.id}), 0)`,
+      paid: sql<string>`coalesce((select sum(sp.amount) from stage_payments sp join project_stages s on s.id = sp.stage_id where s.project_id = ${projects.id} and sp.status = 'paid'), 0)`,
       projectTypeId: projects.projectTypeId,
       typeUz: projectTypes.nameUzLatn,
       typeCy: projectTypes.nameUzCyrl,
@@ -166,62 +189,37 @@ export async function listProjects(f: ProjectFilters, locale?: string, take = 20
     .where(where)
     .orderBy(desc(projects.createdAt))
     .limit(take);
-  return rows.map((r) => ({ ...r, projectTypeName: typeLabel(r, locale) }));
+  return rows.map(({ planned, paid, budget, ...r }) => ({
+    ...r,
+    studios: r.studios ?? r.companyName,
+    needed: budget != null ? Number(budget) : Number(planned) || null,
+    paid: Number(paid),
+    projectTypeName: typeLabel(r, locale),
+  }));
+}
+
+export type TeamMemberRow = { id: string; role: string; fullName: string; phone: string | null };
+
+/** Ijodiy jamoa: rejissyor birinçi, keyin qolganlar. */
+export async function fetchProjectTeam(projectId: string): Promise<TeamMemberRow[]> {
+  const rows = await db
+    .select({ id: projectTeamMembers.id, role: projectTeamMembers.role, fullName: projectTeamMembers.fullName, phone: projectTeamMembers.phone })
+    .from(projectTeamMembers)
+    .where(eq(projectTeamMembers.projectId, projectId))
+    .orderBy(asc(projectTeamMembers.orderIndex), asc(projectTeamMembers.createdAt));
+  return sortTeam(rows);
 }
 
 export async function getProject(id: string) {
   const p = await db.select().from(projects).where(and(eq(projects.id, id), isNull(projects.deletedAt))).limit(1);
   if (p.length === 0) return null;
-  const [company, curator, curators, studios, mls, dlvs, msgs, prjTasks, rt] = await Promise.all([
-    p[0].externalCompanyId
-      ? db.select().from(externalCompanies).where(eq(externalCompanies.id, p[0].externalCompanyId)).limit(1)
-      : Promise.resolve([]),
-    p[0].curatorUserId
-      ? db.select({ id: users.id, fullName: users.fullName, avatarUrl: users.avatarUrl }).from(users).where(and(eq(users.id, p[0].curatorUserId), NOT_ARCHIVED)).limit(1)
-      : Promise.resolve([]),
+  const [company, curators, studios, team] = await Promise.all([
+    p[0].externalCompanyId ? db.select().from(externalCompanies).where(eq(externalCompanies.id, p[0].externalCompanyId)).limit(1) : [],
     fetchProjectCurators(id, p[0].curatorUserId),
     fetchProjectStudios(id, p[0].externalCompanyId),
-    db.select().from(milestones).where(eq(milestones.projectId, id)).orderBy(asc(milestones.orderIndex)),
-    db
-      .select()
-      .from(deliverables)
-      .where(
-        sql`${deliverables.milestoneId} in (select id from milestones where project_id = ${id}) OR ${deliverables.taskId} in (select id from tasks where project_id = ${id})`
-      )
-      .orderBy(desc(deliverables.submittedAt)),
-    db
-      .select({
-        id: projectMessages.id,
-        content: projectMessages.content,
-        createdAt: projectMessages.createdAt,
-        userId: projectMessages.userId,
-        userName: users.fullName,
-        userAvatarUrl: users.avatarUrl,
-        attachments: projectMessages.attachments,
-      })
-      .from(projectMessages)
-      .innerJoin(users, eq(users.id, projectMessages.userId))
-      .where(eq(projectMessages.projectId, id))
-      .orderBy(asc(projectMessages.createdAt)),
-    db
-      .select({ id: tasks.id, title: tasks.title, status: tasks.status, priority: tasks.priority, deadline: tasks.deadline })
-      .from(tasks)
-      .where(eq(tasks.projectId, id))
-      .orderBy(desc(tasks.createdAt)),
-    db.select().from(ratings).where(eq(ratings.projectId, id)),
+    fetchProjectTeam(id),
   ]);
-  return {
-    project: p[0],
-    company: company[0] ?? null,
-    curator: curator[0] ?? null,
-    curators,
-    studios,
-    milestones: mls,
-    deliverables: dlvs,
-    messages: msgs,
-    tasks: prjTasks,
-    ratings: rt,
-  };
+  return { project: p[0], company: company[0] ?? null, curators, studios, team };
 }
 
 export async function listContractors(status?: string | null) {
@@ -232,16 +230,17 @@ export async function listContractors(status?: string | null) {
 /** Studiyalar + har biriga biriktirilgan loyihalar (studiyalar sahifasidagi ochilma uçun). */
 export async function listContractorsWithProjects() {
   const companies = await db.select().from(externalCompanies).orderBy(desc(externalCompanies.createdAt));
-  const prjs = await db
-    .select({ id: projects.id, name: projects.name, status: projects.status, ec: projects.externalCompanyId })
-    .from(projects)
-    .where(sql`${projects.externalCompanyId} is not null`)
-    .orderBy(desc(projects.createdAt));
+  // Studiya loyihasi: asosiy studiya sifatida yoki hamkor sifatida (project_studios). Bittasi ikki marta sanalmaydi.
+  const fields = { id: projects.id, name: projects.name, status: projects.status };
+  const [main, joint] = await Promise.all([
+    db.select({ ...fields, ec: projects.externalCompanyId }).from(projects).where(and(LIVE_PROJECT, isNotNull(projects.externalCompanyId))).orderBy(desc(projects.createdAt)),
+    db.select({ ...fields, ec: projectStudios.companyId }).from(projectStudios).innerJoin(projects, eq(projects.id, projectStudios.projectId)).where(LIVE_PROJECT),
+  ]);
   const byCompany = new Map<string, { id: string; name: string; status: string }[]>();
-  for (const p of prjs) {
+  for (const p of [...main, ...joint]) {
     if (!p.ec) continue;
     const arr = byCompany.get(p.ec) ?? [];
-    arr.push({ id: p.id, name: p.name, status: p.status });
+    if (!arr.some((x) => x.id === p.id)) arr.push({ id: p.id, name: p.name, status: p.status });
     byCompany.set(p.ec, arr);
   }
   // Har bir studiya böyiça "körib çiqişingizni kutmoqda" soni (körib çiqiş uçun yuborilgan faol bosqiçlar).
@@ -250,7 +249,7 @@ export async function listContractorsWithProjects() {
     .select({ ec: projects.externalCompanyId, c: sql<number>`count(*)::int` })
     .from(projectStages)
     .innerJoin(projects, eq(projects.id, projectStages.projectId))
-    .where(and(eq(projectStages.status, "active"), eq(projectStages.reviewStatus, "submitted"), sql`${projects.externalCompanyId} is not null`))
+    .where(and(LIVE_PROJECT, eq(projectStages.status, "active"), eq(projectStages.reviewStatus, "submitted"), isNotNull(projects.externalCompanyId)))
     .groupBy(projects.externalCompanyId)) {
     if (r.ec) waiting.set(r.ec, Number(r.c));
   }
@@ -286,7 +285,7 @@ export async function getContractorChatProjects(contractorUserId: string) {
   const prjs = await db
     .select({ id: projects.id, name: projects.name, posterUrl: projects.posterUrl, curatorUserId: projects.curatorUserId })
     .from(projects)
-    .where(or(eq(projects.externalCompanyId, company.id), studioProjectIds.length ? inArray(projects.id, studioProjectIds) : sql`false`))
+    .where(and(LIVE_PROJECT, studioProjects(company.id, studioProjectIds)))
     .orderBy(desc(projects.createdAt));
 
   const ids = prjs.map((p) => p.id);
@@ -418,18 +417,19 @@ export async function listProjectsForContractor(contractorUserId: string, locale
  */
 export type ProjectReportRow = {
   name: string;
-  studioName: string | null;
+  typeId: string | null;
+  directors: string | null;
+  studios: string | null;
+  contactPhone: string | null;
+  description: string | null;
+  legalBasis: string | null;
+  needed: number | null;
+  paid: number;
+  currentStatus: string | null;
   activeStage: string | null;
-  contractNumber: string | null;
-  startDate: string | null;
   deadline: string | null;
   progress: number;
   statusOverride: string | null;
-  deadlineOverdue: boolean;
-  plannedTotal: number;
-  paidTotal: number;
-  stagePlanned: number;
-  stagePaid: number;
 };
 
 /**
@@ -437,69 +437,46 @@ export type ProjectReportRow = {
  * loyiha turi / bosqiç / tölov / muddati ötgan). Hosila-holat tabi va holat böyiça
  * ustunlik saralaşi çaqiruvçi (route) tomonidan qöllanadi, çunki hosila holat ustun emas.
  */
-export async function listProjectsForReport(f: ProjectFilters = {}): Promise<ProjectReportRow[]> {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const conds = [] as any[];
-  conds.push(sql`p.deleted_at is null`); // arxivlangan loyihalarni hisobotdan chiqarib tashlaymiz
-  if (f.search) {
-    // Klaviatura joylashuvini sezmaydi: asl + almashtirilgan (RU<->US) variant.
-    const patterns = queryVariants(f.search).map((v) => `%${v}%`);
-    if (patterns.length) {
-      conds.push(
-        sql`(${sql.join(
-          patterns.map((s) => sql`(lower(p.name) like ${s} or lower(coalesce(p.description, '')) like ${s})`),
-          sql` or `,
-        )})`,
-      );
-    }
+export async function listProjectsForReport(f: Pick<ProjectFilters, "search" | "projectTypeId"> = {}): Promise<ProjectReportRow[]> {
+  const conds = [sql`p.deleted_at is null`];
+  const patterns = f.search ? queryVariants(f.search).map((v) => `%${v}%`) : [];
+  if (patterns.length) {
+    conds.push(
+      sql`(${sql.join(
+        patterns.map(
+          (s) => sql`(p.name ilike ${s}
+            or exists (select 1 from project_team_members tm where tm.project_id = p.id and tm.full_name ilike ${s})
+            or exists (select 1 from project_studios ps join external_companies c on c.id = ps.company_id where ps.project_id = p.id and c.name ilike ${s}))`,
+        ),
+        sql` or `,
+      )})`,
+    );
   }
-  if (f.type) conds.push(sql`p.type = ${f.type}`);
   if (f.projectTypeId) conds.push(sql`p.project_type_id = ${f.projectTypeId}`);
-  if (f.payment === "unpaid")
-    conds.push(sql`exists (select 1 from stage_payments sp join project_stages s on s.id = sp.stage_id where s.project_id = p.id and sp.status <> 'paid')`);
-  if (f.payment === "paid")
-    conds.push(sql`exists (select 1 from stage_payments sp join project_stages s on s.id = sp.stage_id where s.project_id = p.id) and not exists (select 1 from stage_payments sp join project_stages s on s.id = sp.stage_id where s.project_id = p.id and sp.status <> 'paid')`);
-  if (f.overdue)
-    conds.push(sql`exists (select 1 from project_stages s where s.project_id = p.id and s.status = 'active' and s.planned_deadline < now()::date)`);
-  if (f.stage)
-    conds.push(sql`exists (select 1 from project_stages s where s.project_id = p.id and s.status = 'active' and s.name = ${f.stage})`);
-  const whereSql = conds.length > 0 ? sql`where ${sql.join(conds, sql` and `)}` : sql``;
-
   const rows = await db.execute<ProjectReportRow>(sql`
     select
       p.name,
-      ec.name as "studioName",
-      (select s.name from project_stages s
-         where s.project_id = p.id and s.status = 'active'
-         order by s.order_index limit 1) as "activeStage",
+      p.project_type_id as "typeId",
+      (select string_agg(tm.full_name, ', ' order by tm.order_index) from project_team_members tm
+        where tm.project_id = p.id and tm.role in ('director', 'author')) as "directors",
       coalesce(
-        (select s.contract_number from project_stages s
-           where s.project_id = p.id and s.status = 'active'
-           order by s.order_index limit 1),
-        (select s.contract_number from project_stages s
-           where s.project_id = p.id
-           order by s.order_index desc limit 1)
-      ) as "contractNumber",
-      to_char(p.start_date, 'DD.MM.YYYY') as "startDate",
-      to_char(p.deadline,   'DD.MM.YYYY') as "deadline",
+        (select string_agg(c.name, ', ' order by ps.order_index) from project_studios ps
+          join external_companies c on c.id = ps.company_id where ps.project_id = p.id),
+        (select c.name from external_companies c where c.id = p.external_company_id)
+      ) as "studios",
+      p.contact_phone as "contactPhone",
+      p.description,
+      p.legal_basis as "legalBasis",
+      coalesce(p.budget, (select nullif(sum(s.planned_amount), 0) from project_stages s where s.project_id = p.id))::float8 as "needed",
+      coalesce((select sum(sp.amount) from stage_payments sp join project_stages s on s.id = sp.stage_id
+        where s.project_id = p.id and sp.status = 'paid'), 0)::float8 as "paid",
+      p.current_status as "currentStatus",
+      (select s.name from project_stages s where s.project_id = p.id and s.status = 'active' order by s.order_index limit 1) as "activeStage",
+      to_char(p.deadline, 'DD.MM.YYYY') as "deadline",
       p.progress_percentage as "progress",
-      p.status_override as "statusOverride",
-      (p.deadline is not null and p.deadline < now()::date) as "deadlineOverdue",
-      coalesce((select sum(s.planned_amount) from project_stages s
-                  where s.project_id = p.id), 0)::float8 as "plannedTotal",
-      coalesce((select sum(sp.amount) from stage_payments sp
-                  join project_stages s on s.id = sp.stage_id
-                 where s.project_id = p.id and sp.status = 'paid'), 0)::float8 as "paidTotal",
-      coalesce((select s.planned_amount from project_stages s
-                  where s.project_id = p.id and s.status = 'active'
-                  order by s.order_index limit 1), 0)::float8 as "stagePlanned",
-      coalesce((select sum(sp.amount) from stage_payments sp
-                  join project_stages s on s.id = sp.stage_id
-                 where s.project_id = p.id and s.status = 'active' and sp.status = 'paid'
-                  ), 0)::float8 as "stagePaid"
+      p.status_override as "statusOverride"
     from projects p
-    left join external_companies ec on ec.id = p.external_company_id
-    ${whereSql}
+    where ${sql.join(conds, sql` and `)}
     order by p.created_at asc
   `);
   return rows as unknown as ProjectReportRow[];
@@ -536,7 +513,7 @@ export async function getContractorDetail(companyId: string) {
     })
     .from(projects)
     .leftJoin(users, and(eq(users.id, projects.curatorUserId), NOT_ARCHIVED))
-    .where(and(eq(projects.externalCompanyId, companyId), isNull(projects.deletedAt)))
+    .where(and(LIVE_PROJECT, studioProjects(companyId, await fetchCompanyStudioProjectIds(companyId))))
     .orderBy(desc(projects.createdAt));
 
   const projectIds = prjs.map((p) => p.id);
@@ -591,7 +568,7 @@ export async function getContractorReviewProjects(companyId: string) {
     })
     .from(projects)
     .leftJoin(users, and(eq(users.id, projects.curatorUserId), NOT_ARCHIVED))
-    .where(and(eq(projects.externalCompanyId, companyId), isNull(projects.deletedAt)))
+    .where(and(LIVE_PROJECT, studioProjects(companyId, await fetchCompanyStudioProjectIds(companyId))))
     .orderBy(desc(projects.createdAt));
 
   const ids = prjs.map((p) => p.id);

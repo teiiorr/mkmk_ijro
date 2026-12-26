@@ -2,10 +2,11 @@
  * Pure helpers of the retired daily task-reminder pass. Deadline reminders are switched off
  * (product decision); the kinds still type the reminder log that log-retention prunes.
  *
- * No runtime imports on purpose: this file is loaded both by the standalone
+ * Only relative, dependency-free imports: this file is loaded both by the standalone
  * worker (tsx, outside Next) and by vitest. All dates are plain 'YYYY-MM-DD'
  * strings in Asia/Tashkent (UTC+5, no DST).
  */
+import { staffTaskPath, studioTaskPath } from "./links";
 
 export type AssigneeReminderKind = "due_tomorrow" | "due_today" | "overdue_assignee";
 export type CreatorEscalationKind = "overdue_creator_d1" | "overdue_creator_d3";
@@ -116,7 +117,7 @@ export function taskNotificationTitle(registrationNumber: string | null | undefi
 
 /** Per-task link; kontragent users only have access to the contractor portal. */
 export function taskLinkFor(position: string | null | undefined, taskId: string): string {
-  return position === "kontragent" ? `/contractor/tasks/${taskId}` : `/tasks/${taskId}`;
+  return position === "kontragent" ? studioTaskPath(taskId) : staffTaskPath(taskId);
 }
 
 /** Parses WORKER_TASK_LOOKBACK_DAYS; falls back to 14 for missing/invalid values. */

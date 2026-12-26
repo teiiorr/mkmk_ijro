@@ -1,95 +1,84 @@
 "use client";
-import { useRef, useState, useTransition, useEffect } from "react";
+import { useRef, useState, useTransition } from "react";
 import { useTranslations } from "next-intl";
-import { IconPhotoPlus as ImagePlus, IconTrash as Trash2, IconLoader2 as Loader2 } from "@tabler/icons-react";
-import { Button } from "@/components/ui/button";
-import { setProjectPoster, removeProjectPoster } from "@/server/actions/projects";
+import { toast } from "sonner";
+import { IconPhoto, IconPhotoEdit, IconPlus, IconTrash } from "@tabler/icons-react";
+import { useConfirm } from "@/components/ui/confirm-dialog";
+import { ImageLightbox } from "@/components/ui/image-lightbox";
+import { SmoothImage } from "@/components/ui/smooth-image";
+import { Button } from "@/components/ui-biib/Button";
+import { ButtonSpinner } from "@/components/ui-biib/ButtonSpinner";
+import { Card } from "@/components/ui-biib/Card";
+import { Line } from "@/components/ui-biib/Line";
+import { IconTile } from "@/components/ui-biib/Rows";
+import { compressImage } from "@/lib/images/compress";
+import { removeProjectPoster, setProjectPoster } from "@/server/actions/projects";
 
-export function ProjectPoster({
-  projectId,
-  posterUrl,
-  name,
-  canManage,
-}: {
-  projectId: string;
-  posterUrl: string | null;
-  name: string;
-  canManage: boolean;
-}) {
+/** Poster: butunicha körinadi (yuzlar qirqilmaydi), bosilsa kattalaşadi. Hali yöq bölsa, qöşiş qatori. */
+export function ProjectPoster({ projectId, posterUrl, name, canManage }: { projectId: string; posterUrl: string | null; name: string; canManage: boolean }) {
   const t = useTranslations();
-  const fileRef = useRef<HTMLInputElement>(null);
-  const imgRef = useRef<HTMLImageElement>(null);
+  const confirm = useConfirm();
+  const input = useRef<HTMLInputElement>(null);
+  const [zoomed, setZoomed] = useState(false);
   const [pending, start] = useTransition();
-  const [imgLoaded, setImgLoaded] = useState(false);
 
-  // onLoad ulanguncha yuklanib bölgan keşlangan posterlarni aniqlaymiz (aks holda yaşirin qolib ketadi).
-  useEffect(() => {
-    setImgLoaded(false);
-    const el = imgRef.current;
-    if (el && el.complete && el.naturalWidth > 0) setImgLoaded(true);
-  }, [posterUrl]);
-
-  function onPick(e: React.ChangeEvent<HTMLInputElement>) {
-    const f = e.target.files?.[0];
-    if (!f) return;
-    setImgLoaded(false);
+  const run = (action: () => Promise<unknown>) =>
     start(async () => {
-      await setProjectPoster(projectId, f);
-      if (fileRef.current) fileRef.current.value = "";
+      try {
+        await action();
+      } catch {
+        toast.error(t("common.error"));
+      }
     });
+  const upload = (raw: File) =>
+    run(async () => {
+      const { file } = await compressImage(raw, { targetBytes: 900 * 1024, maxDimension: 1800 });
+      await setProjectPoster(projectId, file);
+    });
+  async function remove() {
+    if (await confirm({ title: t("projects.poster.removeConfirm"), confirmLabel: t("common.delete"), tone: "danger" })) run(() => removeProjectPoster(projectId));
   }
 
+  const picker = canManage && (
+    <input
+      ref={input}
+      type="file"
+      accept="image/*"
+      className="hidden"
+      aria-label={t("projects.poster.add")}
+      onChange={(e) => {
+        const file = e.target.files?.[0];
+        if (file) upload(file);
+        e.target.value = "";
+      }}
+    />
+  );
+
+  if (!posterUrl) {
+    return (
+      <Card bare className="overflow-hidden">
+        <button type="button" disabled={pending} onClick={() => input.current?.click()} className="flex min-h-[4.25rem] w-full items-center gap-3 px-4 py-2.5 text-left transition-colors active:bg-[var(--glass)] sm:px-5 [@media(hover:hover)]:hover:bg-[var(--glass)]">
+          <IconTile icon={IconPhoto} />
+          <Line className="flex-1 text-[var(--ink-2)]">{t("projects.poster.add")}</Line>
+          <span aria-hidden className="grid size-11 shrink-0 place-items-center text-[var(--link)]">{pending ? <ButtonSpinner size={22} /> : <IconPlus size={22} stroke={1.75} />}</span>
+        </button>
+        {picker}
+      </Card>
+    );
+  }
   return (
-    <div className="space-y-2">
-      <div className="relative aspect-square overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface-2)] shadow-[var(--shadow-1)]">
-        {posterUrl ? (
-          <>
-            {!imgLoaded && (
-              <div className="absolute inset-0 skeleton-shimmer rounded-2xl" />
-            )}
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              ref={imgRef}
-              src={posterUrl}
-              alt={name}
-              loading="lazy"
-              decoding="async"
-              className={`size-full object-cover transition-opacity duration-500 ${imgLoaded ? "opacity-100" : "opacity-0"}`}
-              onLoad={() => setImgLoaded(true)}
-            />
-          </>
-        ) : (
-          <div className="grid size-full place-items-center bg-gradient-to-br from-[var(--surface-2)] to-[var(--surface-3)]">
-            <span className="select-none text-6xl font-black text-[var(--subtle)]">{name.trim().charAt(0).toUpperCase()}</span>
-          </div>
-        )}
-        {pending && (
-          <div className="absolute inset-0 grid place-items-center bg-black/40 backdrop-blur-sm rounded-2xl">
-            <Loader2 className="size-8 text-white animate-spin" />
-          </div>
-        )}
-      </div>
+    <div className="flex flex-col gap-3">
+      <button type="button" onClick={() => setZoomed(true)} aria-label={name} className="pressable relative block aspect-[4/3] w-full overflow-hidden rounded-[var(--radius-card)] border border-[var(--line)] bg-[var(--surface-2)]">
+        <SmoothImage src={posterUrl} alt="" className="size-full object-contain" />
+      </button>
       {canManage && (
-        <div className="flex gap-2">
-          <input ref={fileRef} type="file" accept="image/*" className="sr-only" onChange={onPick} />
-          <Button type="button" variant="outline" size="sm" className="flex-1" disabled={pending} onClick={() => fileRef.current?.click()}>
-            <ImagePlus className="size-4" />
-            {t("projects.poster.change")}
-          </Button>
-          {posterUrl && (
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-sm"
-              disabled={pending}
-              aria-label={t("common.delete")}
-              onClick={() => start(async () => { await removeProjectPoster(projectId); })}
-            >
-              <Trash2 className="size-4" />
-            </Button>
-          )}
+        <div className="flex justify-end gap-2">
+          <Button iconOnly variant="glass" icon={IconTrash} aria-label={t("common.delete")} disabled={pending} onClick={() => void remove()} />
+          <Button variant="glass" icon={IconPhotoEdit} loading={pending} onClick={() => input.current?.click()}>{t("projects.poster.change")}</Button>
         </div>
       )}
+      {picker}
+      {zoomed && <ImageLightbox images={[{ url: posterUrl, name }]} onClose={() => setZoomed(false)} />}
     </div>
   );
 }

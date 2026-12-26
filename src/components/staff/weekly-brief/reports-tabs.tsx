@@ -15,18 +15,14 @@ const TABS = [
   { href: "/reports/ministry", key: "ministry", icon: BuildingBank },
 ] as const;
 
-/** /reports boʻlimining koʻrinish tanlagichi — bitta segmented control (kapsula emas). */
+/** Hisobot turlari. */
 export function ReportsTabs({ labels }: { labels: { nav: string; weekly: string; standup: string; slippage: string; ministry: string } }) {
   const pathname = usePathname();
   const items = TABS.map(({ href, key, icon: Icon }) => ({
     href,
     label: labels[key],
     active: pathname === href || pathname.startsWith(`${href}/`),
-    icon: <Icon className="size-4 shrink-0" aria-hidden />,
+    icon: <Icon className="size-[18px]" stroke={1.75} />,
   }));
-  return (
-    <nav aria-label={labels.nav} className="-mx-1 overflow-x-auto px-1">
-      <Segmented items={items} />
-    </nav>
-  );
+  return <Segmented items={items} label={labels.nav} />;
 }

@@ -13,6 +13,7 @@ type Props = {
 const LABELS: Record<string, { day: string; hour: string; min: string; sec: string; overdue: string }> = {
   "uz-latn": { day: "kun", hour: "soat", min: "minut", sec: "son.", overdue: "Kechikdi" },
   "uz-cyrl": { day: "кун", hour: "соат", min: "минут", sec: "сон.", overdue: "Кечикди" },
+  oz: { day: "kun", hour: "soat", min: "minut", sec: "son.", overdue: "Keçikdi" },
   ru: { day: "дн.", hour: "ч.", min: "мин.", sec: "сек.", overdue: "Просрочено" },
 };
 
@@ -51,7 +52,7 @@ export function DeadlineCountdown({ deadline, completed = false, className }: Pr
 
   if (diffMs <= 0) {
     return (
-      <Status tone="danger" dot className={cn("tabular-nums", className)}>
+      <Status tone="danger" className={cn("tabular-nums", className)}>
         {l.overdue}
       </Status>
     );

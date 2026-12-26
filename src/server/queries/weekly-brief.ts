@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, desc, eq, sql, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import {
   activityLog,
@@ -18,10 +18,10 @@ import {
   isEstimatedMetrics,
   normalizeMetrics,
   weekWindow,
-  type ThroughputMetric,
   type WeeklyMetrics,
 } from "@/lib/reports/weekly-brief-core";
 import { MONEY_MASK } from "@/lib/permissions/project-editors";
+import { LIVE_PROJECT } from "@/server/queries/dashboards";
 
 /**
  * Haftalik rahbar brifingi (/reports/weekly) uchun oʻqish soʻrovlari.
@@ -36,8 +36,6 @@ import { MONEY_MASK } from "@/lib/permissions/project-editors";
 
 const LIST_LIMIT = 100;
 const ATTENTION_LIMIT = 20;
-
-export type WeeklySeriesPoint = { weekStart: string; metrics: WeeklyMetrics };
 
 export type WeeklyStageRef = {
   projectId: string;
@@ -85,29 +83,15 @@ export type WeeklyAttention = {
   overrunning: WeeklyOverrunning[];
 };
 
-export type WeeklyThroughput = {
-  days: { date: string; created: number; completed: number }[];
-  byDepartment: { departmentId: string | null; department: string | null; created: number; completed: number; overdue: number }[];
-};
-
 export type WeeklyBrief = {
   weekStart: string;
   metrics: WeeklyMetrics;
   isEstimate: boolean;
   prev: WeeklyMetrics | null;
-  /** Oxirgi ≤12 ta snapshot (eski → yangi), tanlangan haftagacha. */
-  series: WeeklySeriesPoint[];
   /** false boʻlsa paidUzs nolga tushirilgan — UI MONEY_MASK koʻrsatadi. */
   canMoney: boolean;
   events: WeeklyEvents;
   attention: WeeklyAttention;
-  throughput: WeeklyThroughput;
-  /**
-   * true — koʻruvchi butun markaz topshiriqlarini koʻrmaydi: oqim va boʻlimlar jadvali faqat
-   * u ocha oladigan topshiriqlardan sanalgan, markaz boʻyicha topshiriq koʻrsatkichlari
-   * (overdueTasks, tasksCreated/Completed snapshotdan) nolga tushirilgan.
-   */
-  tasksScoped: boolean;
   summary: { note: string; byName: string | null; at: Date | null } | null;
 };
 
@@ -150,12 +134,6 @@ function stageRef(r: { projectId: string; projectName: string; stageId: string }
   return { projectId: r.projectId, projectName: r.projectName, stageId: r.stageId, stageName: stageName(r, locale) };
 }
 
-function deptName(r: { name: string | null; uz: string | null; cy: string | null; ru: string | null }, locale: string): string | null {
-  if (r.name == null && r.uz == null && r.cy == null && r.ru == null) return null;
-  const loc = locale === "ru" ? r.ru : locale === "uz-cyrl" ? r.cy : r.uz;
-  return loc || r.name;
-}
-
 function pickDeadline(v: unknown): string | null {
   if (v && typeof v === "object" && "plannedDeadline" in v) {
     const d = (v as { plannedDeadline?: unknown }).plannedDeadline;
@@ -170,7 +148,7 @@ function inWindow(col: unknown, startIso: string, endIso: string) {
 }
 
 /** Faol loyiha: yakunlanmagan / bekor qilinmagan va toʻxtatib turilmagan. */
-const ACTIVE_PROJECT = sql`${projects.status} NOT IN ('completed', 'cancelled') AND ${projects.statusOverride} IS DISTINCT FROM 'on_hold'`;
+const ACTIVE_PROJECT = sql`${projects.deletedAt} IS NULL AND ${projects.status} NOT IN ('completed', 'cancelled') AND ${projects.statusOverride} IS DISTINCT FROM 'on_hold'`;
 
 // ---------- snapshotlar ----------
 
@@ -220,7 +198,7 @@ async function getCompletedStages(startIso: string, endIso: string, locale: stri
       .from(projectStages)
       .innerJoin(projects, eq(projects.id, projectStages.projectId))
       .leftJoin(stageTemplateItems, eq(stageTemplateItems.id, projectStages.templateItemId))
-      .where(inWindow(projectStages.completedAt, startIso, endIso))
+      .where(and(LIVE_PROJECT, inWindow(projectStages.completedAt, startIso, endIso)))
       .orderBy(desc(projectStages.completedAt))
       .limit(LIST_LIMIT);
     return rows.flatMap((r) => {
@@ -248,6 +226,7 @@ async function getCrossedDeadline(weekStart: string, endDay: string, locale: str
           AND ${projectStages.plannedDeadline} < ${endDay}::date
           AND ${projectStages.plannedDeadline} < (now() AT TIME ZONE 'Asia/Tashkent')::date
           AND ${projects.status} <> 'cancelled'
+          AND ${projects.deletedAt} IS NULL
           AND (
             ${projectStages.status} = 'active'
             OR (${projectStages.status} = 'completed'
@@ -284,7 +263,7 @@ async function getDeadlineMoves(startIso: string, endIso: string, locale: string
       .innerJoin(projects, eq(projects.id, projectStages.projectId))
       .leftJoin(stageTemplateItems, eq(stageTemplateItems.id, projectStages.templateItemId))
       .leftJoin(users, eq(users.id, activityLog.userId))
-      .where(and(eq(activityLog.action, "stage.deadline_changed"), inWindow(activityLog.createdAt, startIso, endIso)))
+      .where(and(LIVE_PROJECT, eq(activityLog.action, "stage.deadline_changed"), inWindow(activityLog.createdAt, startIso, endIso)))
       .orderBy(desc(activityLog.createdAt))
       .limit(LIST_LIMIT);
     for (const r of rows) {
@@ -317,6 +296,7 @@ async function getDeadlineMoves(startIso: string, endIso: string, locale: string
       .leftJoin(users, eq(users.id, stageRequests.decidedByUserId))
       .where(
         and(
+          LIVE_PROJECT,
           eq(stageRequests.type, "deadline"),
           eq(stageRequests.status, "approved"),
           inWindow(stageRequests.decidedAt, startIso, endIso)
@@ -355,7 +335,7 @@ async function getPayments(startIso: string, endIso: string, locale: string, can
       .innerJoin(projectStages, eq(projectStages.id, stagePayments.stageId))
       .innerJoin(projects, eq(projects.id, projectStages.projectId))
       .leftJoin(stageTemplateItems, eq(stageTemplateItems.id, projectStages.templateItemId))
-      .where(and(eq(stagePayments.status, "paid"), inWindow(stagePayments.paidAt, startIso, endIso)))
+      .where(and(LIVE_PROJECT, eq(stagePayments.status, "paid"), inWindow(stagePayments.paidAt, startIso, endIso)))
       .orderBy(desc(stagePayments.paidAt))
       .limit(LIST_LIMIT);
     return rows.flatMap((r) => {
@@ -385,7 +365,7 @@ async function getNewProjects(startIso: string, endIso: string): Promise<WeeklyN
     const rows = await db
       .select({ id: projects.id, name: projects.name, at: projects.createdAt })
       .from(projects)
-      .where(inWindow(projects.createdAt, startIso, endIso))
+      .where(and(LIVE_PROJECT, inWindow(projects.createdAt, startIso, endIso)))
       .orderBy(desc(projects.createdAt))
       .limit(LIST_LIMIT);
     return rows.flatMap((r) => {
@@ -437,7 +417,8 @@ async function getSilentProjects(): Promise<WeeklySilentProject[]> {
             (SELECT max(r.created_at) FROM stage_progress_reports r WHERE r.project_id = p.id)
           ) AS last_at
         FROM projects p
-        WHERE p.status NOT IN ('completed', 'cancelled')
+        WHERE p.deleted_at IS NULL
+          AND p.status NOT IN ('completed', 'cancelled')
           AND p.status_override IS DISTINCT FROM 'on_hold'
           AND p.created_at < now() - interval '14 days'
           AND NOT EXISTS (SELECT 1 FROM project_status_updates u WHERE u.project_id = p.id AND u.created_at >= now() - interval '14 days')
@@ -525,197 +506,6 @@ async function getOverrunning(locale: string): Promise<WeeklyOverrunning[]> {
   }
 }
 
-// ---------- topshiriqlar oqimi ----------
-
-/** Oqim hisobiga kiradigan topshiriqlar: asosiy masʼul — koʻrinadigan ichki xodim (studiya emas). Aliaslar: t, u. */
-const THROUGHPUT_STAFF = sql`u.hidden = false AND u.position <> 'kontragent'`;
-
-/**
- * Boʻlimlar jadvalidagi har bir ustun sharti (alias: t). "Kechikkan" — muddati shu haftaga
- * tushgan, oʻtib ketgan va muddatida bajarilmagan topshiriqlar (Toshkent sanasi bilan).
- */
-function throughputMetricCond(metric: ThroughputMetric, startIso: string, endIso: string): SQL {
-  if (metric === "created") return sql`(t.created_at >= ${startIso}::timestamptz AND t.created_at < ${endIso}::timestamptz)`;
-  if (metric === "completed") return sql`(t.completed_at >= ${startIso}::timestamptz AND t.completed_at < ${endIso}::timestamptz)`;
-  return sql`(
-    t.deadline >= ${startIso}::timestamptz AND t.deadline < ${endIso}::timestamptz
-    AND t.status <> 'rejected'
-    AND (t.deadline AT TIME ZONE 'Asia/Tashkent')::date < (now() AT TIME ZONE 'Asia/Tashkent')::date
-    AND (t.completed_at IS NULL
-         OR (t.completed_at AT TIME ZONE 'Asia/Tashkent')::date > (t.deadline AT TIME ZONE 'Asia/Tashkent')::date)
-  )`;
-}
-
-export type WeeklyDepartmentTask = {
-  id: string;
-  title: string;
-  /** Roʻyxatlarda topshiriq fishka raqami bilan tanilgan (boshqa roʻyxatlar bilan bir xil). */
-  fishka: { s: string; n: number }[] | null;
-  assignee: string;
-  status: string;
-  /** Toshkent sanasi, YYYY-MM-DD. */
-  deadline: string | null;
-  createdOn: string;
-  completedOn: string | null;
-  /** Faqat "kechikkan" uchun: bajarilgan kun (yoki bugun) muddatdan necha kun keyin. */
-  lateDays: number | null;
-};
-
-export type WeeklyDepartmentTasks = { tasks: WeeklyDepartmentTask[]; truncated: boolean };
-
-const DEPARTMENT_TASKS_LIMIT = 200;
-
-/**
- * Boʻlimlar jadvalidagi raqam ortidagi topshiriqlar. Jadval ham, roʻyxat ham koʻruvchining
- * topshiriqni ochish huquqi (`viewableTasksCond`) bilan süziladi — raqam roʻyxatga teng.
- */
-export async function getWeeklyDepartmentTasks(
-  weekStart: string,
-  departmentId: string | null,
-  metric: ThroughputMetric,
-  visible: SQL,
-): Promise<WeeklyDepartmentTasks> {
-  const { startIso, endIso } = weekWindow(weekStart);
-  const deptCond = departmentId ? sql`u.department_id = ${departmentId}` : sql`u.department_id IS NULL`;
-  const order =
-    metric === "overdue"
-      ? sql`t.deadline ASC, t.created_at ASC`
-      : metric === "completed"
-        ? sql`t.completed_at DESC`
-        : sql`t.created_at DESC`;
-  const day = (col: SQL) => sql`to_char((${col} AT TIME ZONE 'Asia/Tashkent')::date, 'YYYY-MM-DD')`;
-
-  const res = await db.execute(sql`
-    SELECT
-      t.id,
-      t.title,
-      (SELECT json_agg(json_build_object('s', r.series, 'n', r.number) ORDER BY r.series, r.number) FROM task_resolutions r
-        WHERE r.task_id = t.id AND r.attachment_id IS NOT NULL) AS fishka,
-      u.full_name AS assignee,
-      t.status,
-      ${day(sql`t.deadline`)} AS deadline,
-      ${day(sql`t.created_at`)} AS created_on,
-      ${day(sql`t.completed_at`)} AS completed_on,
-      ((coalesce(t.completed_at, now()) AT TIME ZONE 'Asia/Tashkent')::date
-        - (t.deadline AT TIME ZONE 'Asia/Tashkent')::date)::int AS late_days
-    FROM tasks t
-    JOIN users u ON u.id = t.assigned_to_user_id
-    LEFT JOIN users c ON c.id = t.created_by_user_id
-    WHERE ${THROUGHPUT_STAFF} AND ${deptCond} AND ${throughputMetricCond(metric, startIso, endIso)} AND ${visible}
-    ORDER BY ${order}
-    LIMIT ${DEPARTMENT_TASKS_LIMIT + 1}
-  `);
-  const rows = rowsOf<{
-    id: string;
-    title: string;
-    fishka: { s: string; n: number }[] | null;
-    assignee: string;
-    status: string;
-    deadline: string | null;
-    created_on: string;
-    completed_on: string | null;
-    late_days: unknown;
-  }>(res);
-  return {
-    tasks: rows.slice(0, DEPARTMENT_TASKS_LIMIT).map((r) => ({
-      id: r.id,
-      title: r.title,
-      fishka: r.fishka,
-      assignee: r.assignee,
-      status: r.status,
-      deadline: r.deadline,
-      createdOn: r.created_on,
-      completedOn: r.completed_on,
-      lateDays: metric === "overdue" ? Math.max(0, num(r.late_days)) : null,
-    })),
-    truncated: rows.length > DEPARTMENT_TASKS_LIMIT,
-  };
-}
-
-async function getThroughput(
-  weekStart: string,
-  startIso: string,
-  endIso: string,
-  locale: string,
-  visible: SQL,
-): Promise<WeeklyThroughput> {
-  let days: WeeklyThroughput["days"] = [];
-  let byDepartment: WeeklyThroughput["byDepartment"] = [];
-  try {
-    const res = await db.execute(sql`
-      WITH days AS (
-        SELECT gs::date AS d FROM generate_series(${weekStart}::date, ${weekStart}::date + 6, interval '1 day') gs
-      ),
-      created AS (
-        SELECT (t.created_at AT TIME ZONE 'Asia/Tashkent')::date AS d, count(*)::int AS n
-        FROM tasks t
-        LEFT JOIN users c ON c.id = t.created_by_user_id
-        WHERE ${throughputMetricCond("created", startIso, endIso)} AND ${visible}
-        GROUP BY 1
-      ),
-      completed AS (
-        SELECT (t.completed_at AT TIME ZONE 'Asia/Tashkent')::date AS d, count(*)::int AS n
-        FROM tasks t
-        LEFT JOIN users c ON c.id = t.created_by_user_id
-        WHERE ${throughputMetricCond("completed", startIso, endIso)} AND ${visible}
-        GROUP BY 1
-      )
-      SELECT to_char(days.d, 'YYYY-MM-DD') AS d, coalesce(created.n, 0)::int AS created, coalesce(completed.n, 0)::int AS completed
-      FROM days
-      LEFT JOIN created ON created.d = days.d
-      LEFT JOIN completed ON completed.d = days.d
-      ORDER BY days.d
-    `);
-    days = rowsOf<{ d: string; created: unknown; completed: unknown }>(res).map((r) => ({
-      date: String(r.d),
-      created: num(r.created),
-      completed: num(r.completed),
-    }));
-  } catch {
-    days = [];
-  }
-  try {
-    // Asosiy masʼulning boʻlimi boʻyicha. Shartlar `throughputMetricCond` bilan umumiy —
-    // jadvaldagi raqam va uni bosganda ochiladigan roʻyxat bir xil sanaladi.
-    const res = await db.execute(sql`
-      SELECT
-        d.id AS id,
-        d.name AS name,
-        d.name_uz_latn AS uz,
-        d.name_uz_cyrl AS cy,
-        d.name_ru AS ru,
-        count(*) FILTER (WHERE ${throughputMetricCond("created", startIso, endIso)})::int AS created,
-        count(*) FILTER (WHERE ${throughputMetricCond("completed", startIso, endIso)})::int AS completed,
-        count(*) FILTER (WHERE ${throughputMetricCond("overdue", startIso, endIso)})::int AS overdue
-      FROM tasks t
-      JOIN users u ON u.id = t.assigned_to_user_id
-      LEFT JOIN users c ON c.id = t.created_by_user_id
-      LEFT JOIN departments d ON d.id = u.department_id
-      WHERE ${THROUGHPUT_STAFF}
-        AND ${visible}
-        AND (
-          (t.created_at >= ${startIso}::timestamptz AND t.created_at < ${endIso}::timestamptz)
-          OR (t.completed_at >= ${startIso}::timestamptz AND t.completed_at < ${endIso}::timestamptz)
-          OR (t.deadline >= ${startIso}::timestamptz AND t.deadline < ${endIso}::timestamptz)
-        )
-      GROUP BY d.id, d.name, d.name_uz_latn, d.name_uz_cyrl, d.name_ru
-    `);
-    byDepartment = rowsOf<{ id: string | null; name: string | null; uz: string | null; cy: string | null; ru: string | null; created: unknown; completed: unknown; overdue: unknown }>(res)
-      .map((r) => ({
-        departmentId: r.id ?? null,
-        department: deptName(r, locale),
-        created: num(r.created),
-        completed: num(r.completed),
-        overdue: num(r.overdue),
-      }))
-      .filter((r) => r.created + r.completed + r.overdue > 0)
-      .sort((a, b) => b.created + b.completed - (a.created + a.completed) || b.overdue - a.overdue);
-  } catch {
-    byDepartment = [];
-  }
-  return { days, byDepartment };
-}
-
 // ---------- asosiy ----------
 
 /**
@@ -729,12 +519,9 @@ export async function getWeeklyBrief(
   viewer: {
     canMoney: boolean;
     locale?: string;
-    /** Koʻruvchi ocha oladigan topshiriqlar sharti (`viewableTasksCond`); null — butun markaz. */
-    tasks?: SQL | null;
   }
 ): Promise<WeeklyBrief> {
   const locale = viewer.locale ?? "uz-latn";
-  const tasksScope = viewer.tasks ?? null;
   const { startIso, endIso, endDay } = weekWindow(weekStart);
 
   const snapshots = await readSnapshots(weekStart);
@@ -756,7 +543,6 @@ export async function getWeeklyBrief(
     silentProjects,
     waitingReview,
     overrunning,
-    throughput,
   ] = await Promise.all([
     cur ? Promise.resolve(null) : computeWeeklyMetrics(db, weekStart).catch(() => ({ ...EMPTY_METRICS })),
     getCompletedStages(startIso, endIso, locale),
@@ -768,26 +554,11 @@ export async function getWeeklyBrief(
     getSilentProjects(),
     getWaitingReview(locale),
     getOverrunning(locale),
-    getThroughput(weekStart, startIso, endIso, locale, tasksScope ?? sql`true`),
   ]);
 
-  // Snapshot butun markaz boʻyicha. Hammasini koʻrmaydigan rahbarga markazning topshiriq
-  // raqamlari yuborilmaydi: yaratilgan/bajarilgan uning oqimidan olinadi, kechikkanlar plitkasi yashiriladi.
-  const mask = (m: WeeklyMetrics): WeeklyMetrics => {
-    const out = viewer.canMoney ? m : { ...m, paidUzs: 0 };
-    return tasksScope ? { ...out, overdueTasks: 0, tasksCreated: 0, tasksCompleted: 0 } : out;
-  };
-
+  const mask = (m: WeeklyMetrics): WeeklyMetrics => (viewer.canMoney ? m : { ...m, paidUzs: 0 });
   const metrics = mask(cur ? normalizeMetrics(cur.metrics) : (computed ?? { ...EMPTY_METRICS }));
-  if (tasksScope) {
-    metrics.tasksCreated = throughput.days.reduce((sum, d) => sum + d.created, 0);
-    metrics.tasksCompleted = throughput.days.reduce((sum, d) => sum + d.completed, 0);
-  }
   const prev = prevRow ? mask(normalizeMetrics(prevRow.metrics)) : null;
-  const series = exact
-    .slice(0, 12)
-    .reverse()
-    .map((s) => ({ weekStart: s.weekStart, metrics: mask(normalizeMetrics(s.metrics)) }));
 
   const note = curRow?.summaryNote?.trim() ? curRow.summaryNote : null;
 
@@ -796,12 +567,9 @@ export async function getWeeklyBrief(
     metrics,
     isEstimate: !cur,
     prev,
-    series,
     canMoney: viewer.canMoney,
     events: { completedStages, crossedDeadline, deadlineMoves, payments, newProjects, studioRequests },
     attention: { silentProjects, waitingReview, overrunning },
-    throughput,
-    tasksScoped: tasksScope !== null,
     summary: note ? { note, byName: curRow?.byName ?? null, at: curRow?.summaryUpdatedAt ?? null } : null,
   };
 }

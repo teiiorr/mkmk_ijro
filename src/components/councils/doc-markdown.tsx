@@ -11,7 +11,7 @@ import remarkBreaks from "remark-breaks";
  */
 export function DocMarkdown({ children }: { children: string }) {
   return (
-    <div className="text-[13px] leading-relaxed text-[var(--ink)]">
+    <div className="text-xs leading-relaxed text-[var(--ink)]">
       <ReactMarkdown
         remarkPlugins={[remarkGfm, remarkBreaks]}
         components={{
@@ -24,11 +24,11 @@ export function DocMarkdown({ children }: { children: string }) {
           ol: (props) => <ol className="my-2 list-decimal space-y-1 pl-5" {...props} />,
           blockquote: (props) => <blockquote className="my-2 border-l-2 border-[var(--line-strong)] pl-3 text-[var(--ink-2)]" {...props} />,
           hr: () => <hr className="my-4 border-[var(--line)]" />,
-          a: (props) => <a className="text-[var(--tint)] underline underline-offset-2" target="_blank" rel="noopener noreferrer" {...props} />,
-          code: (props) => <code className="rounded bg-[var(--surface-2)] px-1 py-0.5 font-mono text-[12px]" {...props} />,
+          a: (props) => <a className="link" target="_blank" rel="noopener noreferrer" {...props} />,
+          code: (props) => <code className="rounded bg-[var(--surface-2)] px-1 py-0.5 font-mono text-xs" {...props} />,
           table: (props) => (
             <div className="my-3 overflow-x-auto">
-              <table className="w-full border-collapse text-[12px] tabular-nums" {...props} />
+              <table className="w-full border-collapse text-xs tabular-nums" {...props} />
             </div>
           ),
           thead: (props) => <thead className="border-b border-[var(--line-table)]" {...props} />,

@@ -1,8 +1,8 @@
 import "server-only";
 import { asc, eq, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
-import { tasks, taskAssignees, taskAttachments, taskResolutions, users } from "@/lib/db/schema";
-import { isUuid, type TaskParticipation } from "@/lib/tasks/attachments";
+import { taskAttachments, tasks, users } from "@/lib/db/schema";
+import { isUuid } from "@/lib/tasks/attachments";
 
 export type TaskAttachmentItem = {
   id: string;
@@ -12,23 +12,13 @@ export type TaskAttachmentItem = {
   uploadedAt: Date;
   uploadedByUserId: string | null;
   uploaderName: string | null;
-  /** Boşiga fishka qöşilgan PDF: tartib raqami va hujjat kodi. */
-  fishkaNumber: number | null;
-  fishkaCode: string | null;
-  fishkaSeries: string | null;
 };
 
-/** Topşiriqni kim bergan va kimlar ijroçi (ruxsatlarni tekşiriş uçun). */
-export async function getTaskParticipation(taskId: string): Promise<TaskParticipation | null> {
+/** Topşiriqni kim bergan (ruxsatlarni tekşiriş uçun). */
+export async function getTaskOwner(taskId: string): Promise<{ id: string; createdByUserId: string } | null> {
   if (!isUuid(taskId)) return null;
-  const [t] = await db
-    .select({ createdByUserId: tasks.createdByUserId, taskType: tasks.taskType })
-    .from(tasks)
-    .where(eq(tasks.id, taskId))
-    .limit(1);
-  if (!t) return null;
-  const rows = await db.select({ userId: taskAssignees.userId }).from(taskAssignees).where(eq(taskAssignees.taskId, taskId));
-  return { createdByUserId: t.createdByUserId, assigneeIds: rows.map((r) => r.userId), taskType: t.taskType };
+  const [t] = await db.select({ id: tasks.id, createdByUserId: tasks.createdByUserId }).from(tasks).where(eq(tasks.id, taskId)).limit(1);
+  return t ?? null;
 }
 
 /** Topşiriq hujjatlari: birinçi qöşilgani yuqorida, yuklagan xodim ismi bilan. */
@@ -42,13 +32,9 @@ export async function listTaskAttachments(taskId: string): Promise<TaskAttachmen
       uploadedAt: taskAttachments.uploadedAt,
       uploadedByUserId: taskAttachments.uploadedByUserId,
       uploaderName: users.fullName,
-      fishkaNumber: taskResolutions.number,
-      fishkaCode: taskResolutions.code,
-      fishkaSeries: taskResolutions.series,
     })
     .from(taskAttachments)
     .leftJoin(users, eq(users.id, taskAttachments.uploadedByUserId))
-    .leftJoin(taskResolutions, eq(taskResolutions.attachmentId, taskAttachments.id))
     .where(eq(taskAttachments.taskId, taskId))
     .orderBy(asc(taskAttachments.uploadedAt), asc(taskAttachments.id));
 }
@@ -61,12 +47,11 @@ export async function countTaskAttachments(taskId: string): Promise<number> {
   return Number(row?.c ?? 0);
 }
 
-/** Bitta hujjat va uning topşiriqdagi iştirok maʼlumoti (yuklab oliş, Word, öçiriş uçun). */
+/** Bitta hujjat va uning topşiriği (yuklab oliş, Word, öçiriş uçun). */
 export async function getTaskAttachment(id: string) {
   if (!isUuid(id)) return null;
-  const [a] = await db.select().from(taskAttachments).where(eq(taskAttachments.id, id)).limit(1);
-  if (!a) return null;
-  const task = await getTaskParticipation(a.taskId);
-  if (!task) return null;
-  return { attachment: a, task };
+  const [attachment] = await db.select().from(taskAttachments).where(eq(taskAttachments.id, id)).limit(1);
+  if (!attachment) return null;
+  const task = await getTaskOwner(attachment.taskId);
+  return task ? { attachment, task } : null;
 }

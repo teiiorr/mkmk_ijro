@@ -1,39 +1,14 @@
 import { getTranslations } from "next-intl/server";
-import { desc } from "drizzle-orm";
-import { db } from "@/lib/db";
-import { projects } from "@/lib/db/schema";
 import { Section } from "@/components/ui-biib/Section";
-import { Card } from "@/components/ui-biib/Card";
-import { derivedStatus } from "@/lib/projects/progress";
-import { ProjectStatusSearch, type ProjectStatusRow } from "./project-status-search";
+import { getProjectStatusRows } from "@/server/queries/dashboards";
+import { ProjectStatusSearch } from "./project-status-search";
 
-/** Har bir loyihaning "joriy holat" izohini koʻrsatadigan, qidiruvli taxta. */
+/** Har bir loyihaning joriy holati, qidiruv bilan. Bosh sahifaning eng yuqorisida. */
 export async function ProjectStatusBoard() {
-  const t = await getTranslations();
-  const rows = await db
-    .select({
-      id: projects.id,
-      name: projects.name,
-      currentStatus: projects.currentStatus,
-      progressPercentage: projects.progressPercentage,
-      statusOverride: projects.statusOverride,
-      updatedAt: projects.updatedAt,
-    })
-    .from(projects)
-    .orderBy(desc(projects.updatedAt));
-
-  const data: ProjectStatusRow[] = rows.map((r) => ({
-    id: r.id,
-    name: r.name,
-    currentStatus: r.currentStatus,
-    status: derivedStatus(r.progressPercentage, r.statusOverride),
-  }));
-
+  const [t, rows] = await Promise.all([getTranslations("dashboard.currentStatus"), getProjectStatusRows()]);
   return (
-    <Section title={t("dashboard.currentStatus.title")}>
-      <Card>
-        <ProjectStatusSearch projects={data} />
-      </Card>
+    <Section title={t("title")}>
+      <ProjectStatusSearch projects={rows} />
     </Section>
   );
 }

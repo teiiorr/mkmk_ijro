@@ -1,8 +1,9 @@
 {
 	"app": {
 		"name": "Ijro",
-		"tagline": "Vazifalar, loyihalar va kadrlarni boshqarish",
-		"organizationName": "Tashkilot nomi"
+		"tagline": "Filmlar, toʻlovlar va hisobotlar bir joyda",
+		"organizationName": "Özbekfilm Milliy Kinokompaniyasi",
+		"organizationKind": "Milliy Kinokompaniya"
 	},
 	"developer": {
 		"title": "Dastur muallifi",
@@ -14,10 +15,9 @@
 		"cert": "Guvohnomani koʻrish (PDF)"
 	},
 	"offline": {
-		"title": "Internet aloqasi yoʻq",
-		"subtitle": "Tarmoq ulanishi yoʻqoldi. Wi-Fi yoki mobil internetni tekshirib, qayta urinib koʻring.",
-		"retry": "Qayta urinish",
-		"hint": "Ulanish qaytarilganda sahifa avtomatik yangilanadi."
+		"title": "Internet yoʻq",
+		"subtitle": "Wi-Fi yoki mobil internetni tekshiring. Aloqa qaytsa, sahifa oʻzi ochiladi.",
+		"retry": "Qayta urinish"
 	},
 	"common": {
 		"error": "Xatolik yuz berdi",
@@ -156,7 +156,17 @@
 			"show": "Summalarni koʻrsatish"
 		},
 		"selectedPeople": "Tanlanganlar: {count}",
-		"removePerson": "Olib tashlash: {name}"
+		"removePerson": "Olib tashlash: {name}",
+		"money": {
+			"billion": "{n} mlrd soʻm",
+			"million": "{n} mln soʻm",
+			"plain": "{n} soʻm"
+		},
+		"moreInfo": "Qoʻshimcha maʼlumot",
+		"callTo": "{phone} raqamiga qoʻngʻiroq qilish",
+		"previous": "Oldingi",
+		"filters": "Filtrlar",
+		"reset": "Tozalash"
 	},
 	"nav": {
 		"dashboard": "Bosh sahifa",
@@ -165,7 +175,7 @@
 		"employees": "Xodimlar",
 		"departments": "Boʻlimlar",
 		"contractors": "Studiyalar",
-		"reports": "Hisobotlar",
+		"reports": "Hisobot",
 		"leaves": "Tatillar",
 		"notifications": "Bildirishnomalar",
 		"auditLog": "Faoliyat jurnali",
@@ -194,11 +204,9 @@
 			"admin": "Boshqaruv"
 		},
 		"short": {
-			"dashboard": "Asosiy",
 			"myWork": "Ishlarim"
 		},
-		"allProjects": "Barcha loyihalar",
-		"calendar": "Ishlab chiqarish kalendari",
+		"calendar": "Kalendar",
 		"myProjects": "Loyihalarim",
 		"taskControl": "Ijro nazorati",
 		"menu": "Menyu",
@@ -249,7 +257,7 @@
 		"forgot": {
 			"title": "Parolni tiklash",
 			"submit": "Havolani yuborish",
-			"sent": "Agar ushbu email mavjud boʻlsa, havola yuborildi.",
+			"sent": "Agar ushbu email mavjud boʻlsa, havola yuborildi",
 			"backToLogin": "Kirishga qaytish"
 		},
 		"reset": {
@@ -268,7 +276,7 @@
 			"password": "Parol",
 			"confirm": "Parolni tasdiqlang",
 			"submit": "Yaratish",
-			"alreadySetup": "Tizim allaqachon sozlangan."
+			"alreadySetup": "Tizim allaqachon sozlangan"
 		},
 		"invite": {
 			"title": "Taklifni qabul qilish",
@@ -334,8 +342,10 @@
 			"taskType": "Topshiriq turi",
 			"taskTypePlaceholder": "Masalan, xat yoki buyruq",
 			"workType": "Ish turi",
-			"workTypeHint": "Fishka varagʻida ijrochilar ostida yoziladi.",
-			"workTypeDefault": "Standart"
+			"workTypeHint": "Fishka varagʻida ijrochilar ostida yoziladi",
+			"workTypeDefault": "Standart",
+			"creator": "Kim bergan",
+			"createdAt": "Berilgan sana"
 		},
 		"status": {
 			"todo": "Bajarilishi kerak",
@@ -358,7 +368,7 @@
 			"resume": "Davom ettirish",
 			"reasonPlaceholder": "Rad etish sababini koʻrsating...",
 			"confirmReject": "Rad etishni tasdiqlash",
-			"noTransitions": "Oʻtkazish imkoniyatlari yoʻq."
+			"noTransitions": "Oʻtkazish imkoniyatlari yoʻq"
 		},
 		"sections": {
 			"description": "Tavsif",
@@ -367,10 +377,10 @@
 			"statusSection": "Holat",
 			"people": "Ishtirokchilar",
 			"dependencies": "Bogʻliqliklar",
-			"noDescription": "Tavsif kiritilmagan.",
+			"noDescription": "Tavsif kiritilmagan",
 			"rejectionReason": "Rad etish sababi",
-			"noChecklist": "Tekshiruv roʻyxati boʻsh.",
-			"noComments": "Sharhlar yoʻq.",
+			"noChecklist": "Tekshiruv roʻyxati boʻsh",
+			"noComments": "Sharhlar yoʻq",
 			"writeComment": "Sharh yozing... @\"Toʻliq Ism\" orqali eslab oʻting",
 			"newChecklistItem": "Yangi tekshiruv punkti...",
 			"watcher": "Kuzatuvchi",
@@ -388,7 +398,7 @@
 		"sectionLabel": "Topshiriqlar",
 		"response": {
 			"title": "Sizning javobingiz",
-			"placeholder": "Bajarilgan ish haqida qisqacha yozing",
+			"placeholder": "Nima ish qilindi",
 			"submitted": "Javob yuborildi",
 			"submittedDescription": "Topshiriq beruvchi tekshirib chiqadi",
 			"error": "Yuborib boʻlmadi",
@@ -397,8 +407,8 @@
 			"rejected": "Rad etildi",
 			"resubmitBtn": "Qayta yuborish",
 			"closed": "Topshiriq yakunlangan, javob endi talab qilinmaydi",
-			"editBtn": "Javobni tahrirlash",
-			"withdrawBtn": "Javobni qaytarib olish",
+			"editBtn": "Oʻzgartirish",
+			"withdrawBtn": "Qaytarib olish",
 			"withdrawConfirm": "Javob qaytarib olinsinmi?",
 			"withdrawDetails": "Javob tekshiruvdan olinadi va oʻchiriladi. Keyin yangisini yozishingiz mumkin.",
 			"withdrawn": "Javob qaytarib olindi",
@@ -406,8 +416,8 @@
 			"currentFile": "Joriy fayl: {name}",
 			"removeFile": "Faylni olib tashlash",
 			"replaceHint": "Yangi fayl tanlasangiz, joriysi almashtiriladi",
-			"pdfHintImages": "Rasmlar (JPG, PNG va boshqalar) avtomatik PDF'ga aylantiriladi.",
-			"pdfHintAll": "Rasmlar, Word, PowerPoint va Excel fayllari avtomatik PDF'ga aylantiriladi."
+			"pdfHintImages": "Rasmlar (JPG, PNG va boshqalar) avtomatik PDF'ga aylantiriladi",
+			"pdfHintAll": "Rasmlar, Word, PowerPoint va Excel fayllari avtomatik PDF'ga aylantiriladi"
 		},
 		"review": {
 			"responseLabel": "Javob",
@@ -415,7 +425,14 @@
 			"feedbackPlaceholder": "Izoh (rad etish uchun)",
 			"approvedToast": "Javob tasdiqlandi",
 			"rejectedToast": "Javob rad etildi",
-			"errorToast": "Xatolik yuz berdi"
+			"errorToast": "Xatolik yuz berdi",
+			"title": "Studiya javobi",
+			"accept": "Qabul qilish",
+			"return": "Qaytarish",
+			"returnNote": "Nimani tuzatish kerak",
+			"returned": "Qaytarildi",
+			"waiting": "Studiya hali javob bermagan",
+			"notSeen": "Studiya topshiriqni hali ochmagan"
 		},
 		"print": "Bosma",
 		"deadline": {
@@ -441,7 +458,7 @@
 			"count": "{count} ta hujjat",
 			"dropTitle": "Hujjat biriktirish",
 			"dropActive": "Fayllarni qoʻyib yuboring",
-			"dropHint": "Fayllarni shu yerga tashlang yoki bosib tanlang. PDF, Word, Excel, rasm va boshqalar, har biri {max} gacha",
+			"dropHint": "PDF, Word, Excel yoki rasm, {max} gacha",
 			"addMore": "Yana fayl qoʻshish",
 			"remove": "Olib tashlash",
 			"formHint": "Ixtiyoriy. Ijrochi hujjatlarni topshiriq sahifasida ochadi va yuklab oladi.",
@@ -507,7 +524,7 @@
 			"useAsResponseHint": "{name} fayli sizning nomingizdan javob sifatida yuboriladi. Javob matnini tekshiring.",
 			"responseText": "Javob matni",
 			"sendResponse": "Javobni yuborish",
-			"defaultResponse": "Bajarildi, fayl ilova qilindi."
+			"defaultResponse": "Bajarildi, fayl ilova qilindi"
 		},
 		"state": {
 			"unseen": "Koʻrilmagan",
@@ -526,7 +543,7 @@
 			"button": "Oʻchirish",
 			"confirm": "Butunlay oʻchirish",
 			"confirmTitle": "«{title}» topshirigʻi oʻchirilsinmi?",
-			"confirmDetails": "Topshiriq hamma uchun oʻchiriladi: ijrochilar, javoblar, sharhlar, fayllar va Fishka yozuvlari bilan birga. Buni qaytarib boʻlmaydi.",
+			"confirmDetails": "Topshiriq hamma uchun oʻchiriladi: javoblar va fayllar bilan birga. Buni qaytarib boʻlmaydi.",
 			"done": "Topshiriq oʻchirildi",
 			"label": "Topshiriqni oʻchirish"
 		}
@@ -538,7 +555,7 @@
 			"yes": "Ha, oʻchirish"
 		},
 		"pageTitle": "Loyihalar",
-		"searchPlaceholder": "Loyihalarni qidirish...",
+		"searchPlaceholder": "Film, rejissyor yoki studiya nomi",
 		"new": {
 			"contractorPlaceholder": "Tasdiqlangan studiyani tanlang",
 			"defaultCurrency": "UZS"
@@ -546,26 +563,34 @@
 		"newTitle": "Loyiha yaratish",
 		"fields": {
 			"name": "Loyiha nomi",
-			"description": "Tavsif",
+			"description": "Qisqacha mazmuni",
 			"type": "Turi",
 			"curator": "Nazoratchi masʼul",
 			"contractor": "Studiya",
 			"startDate": "Boshlanish sanasi",
-			"deadline": "Tugatish muddati",
-			"budget": "Byudjet",
+			"deadline": "Topshirish muddati",
+			"budget": "Talab qilinadigan mablagʻ",
 			"contractNumber": "Shartnoma raqami",
 			"progress": "Bajarilish",
 			"projectType": "Loyiha turi",
-			"projectTypePlaceholder": "Turini tanlang (bosqichlar avtomatik yaratiladi)",
-			"projectTypeHint": "Tur tanlansa, ushbu turga mos bosqichlar avtomatik qoʻshiladi.",
+			"projectTypePlaceholder": "Turini tanlang",
+			"projectTypeHint": "Bosqichlar shu turga qarab oʻzi qoʻshiladi",
 			"currentStatus": "Joriy holat",
 			"currentStatusPlaceholder": "Loyihaning hozirgi holati haqida qisqacha…",
 			"responsible": "Masʼul",
-			"responsibleHint": "Barcha bosqichlarga qoʻllanadi (keyin alohida oʻzgartirish mumkin).",
+			"responsibleHint": "Barcha bosqichlarga qoʻllanadi (keyin alohida oʻzgartirish mumkin)",
 			"nameRequired": "Nomni kiriting",
 			"genre": "Kontent turi",
 			"genrePlaceholder": "Tanlang (ixtiyoriy)",
-			"genreHint": "Masalan, eksklyuziv loyiha uchun — film, kitob, multserial…"
+			"genreHint": "Masalan, eksklyuziv loyiha uchun — film, kitob, multserial…",
+			"descriptionHint": "Film nima haqida: 3 yoki 4 gap yetarli",
+			"director": "Rejissyor",
+			"legalBasis": "Asos",
+			"legalBasisHint": "Qaysi qaror, buyruq yoki bayon asosida",
+			"contactPhone": "Telefon",
+			"contactPhoneHint": "Raqam bir nechta boʻlsa, vergul bilan yozing",
+			"contactNote": "Bu raqam kimniki",
+			"fundingSource": "Mablagʻ manbai"
 		},
 		"type": {
 			"internal": "Ichki",
@@ -580,7 +605,7 @@
 		},
 		"milestones": {
 			"addBtn": "Bosqich qoʻshish",
-			"noMilestones": "Hozircha bosqichlar yoʻq.",
+			"noMilestones": "Hozircha bosqichlar yoʻq",
 			"title": "Sarlavha",
 			"deadline": "Muddat",
 			"weight": "vazn",
@@ -601,7 +626,7 @@
 			"milestone": "Bosqich",
 			"type": "Turi",
 			"file": "Fayl",
-			"noDeliverables": "Hali materiallar yoʻq.",
+			"noDeliverables": "Hali materiallar yoʻq",
 			"types": {
 				"document": "Hujjat",
 				"video": "Video",
@@ -612,7 +637,7 @@
 		},
 		"chat": {
 			"placeholder": "Xabar yozing...",
-			"noMessages": "Xabarlar yoʻq.",
+			"noMessages": "Xabarlar yoʻq",
 			"fileTooLarge": "Fayl juda katta",
 			"uploadError": "Faylni yuklashda xatolik",
 			"reply": "Javob berish",
@@ -623,7 +648,10 @@
 			"edited": "tahrirlandi",
 			"editing": "Tahrirlash",
 			"deletePrompt": "Xabar oʻchirilsinmi?",
-			"sendError": "Xabar yuborilmadi"
+			"sendError": "Xabar yuborilmadi",
+			"attach": "Fayl biriktirish",
+			"seen": "Koʻrildi",
+			"sent": "Yuborildi"
 		},
 		"studioFiles": {
 			"title": "Studiya hujjatlari",
@@ -637,7 +665,7 @@
 			"confirm": "Yakunlash"
 		},
 		"ratings": "Reytinglar",
-		"noLinkedTasks": "Ushbu loyihaga vazifa biriktirilmagan.",
+		"noLinkedTasks": "Ushbu loyihaga vazifa biriktirilmagan",
 		"headers": {
 			"name": "Nomi",
 			"type": "Turi",
@@ -647,10 +675,10 @@
 			"deadline": "Muddat",
 			"status": "Holat"
 		},
-		"empty": "Loyihalar yoʻq",
+		"empty": "Hech narsa topilmadi",
 		"contractorLabel": "Studiya",
 		"contractor": {
-			"none": "Studiya tayinlanmagan",
+			"none": "Studiya tanlanmagan",
 			"namePlaceholder": "Studiya nomi — tanlang yoki yozing",
 			"person": "Aloqa shaxsi (ixtiyoriy)",
 			"phone": "Telefon (ixtiyoriy)",
@@ -682,7 +710,7 @@
 		"resume": "Davom etish",
 		"stages": {
 			"overall": "Umumiy bajarilish",
-			"zeroCaption": "Bosqich qoʻshilishi bilan foiz avtomatik hisoblanadi.",
+			"zeroCaption": "Bosqich qoʻshilishi bilan foiz avtomatik hisoblanadi",
 			"computedCaption": "{count} ta bosqich oʻrtachasi boʻyicha hisoblangan",
 			"empty": "Hali bosqich yoʻq. Birinchi bosqichni qoʻshing — foiz avtomatik hisoblanadi.",
 			"weight": "Vazn",
@@ -703,10 +731,10 @@
 			"budget": "Byudjet"
 		},
 		"sort": {
-			"created": "Sana boʻyicha",
-			"name": "Nom boʻyicha",
-			"deadline": "Muddati boʻyicha",
-			"progress": "Bajarilish boʻyicha",
+			"created": "Tartibi bilan",
+			"name": "Alifbo",
+			"deadline": "Muddati",
+			"progress": "Bajarilishi",
 			"label": "Saralash"
 		},
 		"stagePath": {
@@ -716,17 +744,19 @@
 			"locked": "Yopiq",
 			"currentStage": "Joriy bosqich",
 			"stageOf": "{n}/{total}-bosqich",
-			"lockedHint": "Bu bosqich hali ochilmagan. Oldingi bosqich yakunlangach faollashadi."
+			"lockedHint": "Bu bosqich hali ochilmagan. Oldingi bosqich yakunlangach faollashadi.",
+			"count": "{total} bosqichdan {done} tasi tugadi",
+			"now": "Hozirgi bosqich",
+			"showAll": "Barcha bosqichlar",
+			"hideAll": "Bosqichlarni yigʻish"
 		},
 		"stageDocs": {
 			"title": "Hujjatlar",
-			"empty": "Hujjatlar yoʻq",
+			"empty": "Hujjatlar hali yoʻq",
 			"folder": "Papka",
-			"folderPlaceholder": "Papka tanlang",
 			"newFolderPlaceholder": "Yangi papka nomi",
-			"folderHint": "Fayl «{folder}» papkasiga joylanadi",
 			"uncategorized": "Boshqa",
-			"move": "Boshqa papkaga koʻchirish",
+			"move": "Papkasini oʻzgartirish",
 			"uploading": "Yuklanmoqda…",
 			"preparing": "Rasm tayyorlanmoqda…",
 			"added": "Fayl qoʻshildi",
@@ -735,29 +765,31 @@
 			"emptyFile": "Fayl boʻsh",
 			"forbiddenType": "Bu turdagi fayllarni yuklab boʻlmaydi",
 			"compressedNote": "Rasm siqildi: {from} → {to}",
-			"sizeHint": "Maksimal hajm {max}. Katta rasmlar avtomatik siqiladi."
+			"sizeHint": "{max} gacha",
+			"add": "Hujjat qoʻshish",
+			"newFolder": "Yangi papka",
+			"noFolder": "Papkasiz",
+			"deleteConfirm": "«{name}» oʻchirilsinmi?",
+			"deleted": "Fayl oʻchirildi",
+			"moved": "Papka oʻzgartirildi"
 		},
 		"projectDocs": {
 			"tahlilTitle": "Loyiha boʻyicha tahlil",
 			"xalqaroTitle": "Xalqaro tajriba",
-			"empty": "Hozircha hujjat yoʻq",
-			"addFile": "Fayl qoʻshish",
-			"hide": "Yashirish"
+			"kind": "Hujjat turi"
 		},
 		"smeta": {
 			"title": "Loyiha smetasi",
-			"category": "Modda",
+			"category": "Nima uchun",
 			"description": "Izoh",
 			"planned": "Reja",
-			"actual": "Fakt",
-			"variance": "Farq",
-			"currency": "Valyuta",
-			"total": "Jami ({currency})",
-			"empty": "Smeta moddalari hali kiritilmagan",
-			"add": "Modda qoʻshish",
-			"categoryRequired": "Modda nomini kiriting",
-			"confirmDelete": "«{name}» moddasini oʻchirasizmi?",
-			"actualOptional": "Ixtiyoriy"
+			"actual": "Sarflangan",
+			"empty": "Xarajatlar hali yozilmagan",
+			"add": "Xarajat qoʻshish",
+			"categoryRequired": "Pul nima uchun kerakligini yozing",
+			"confirmDelete": "«{name}» oʻchirilsinmi?",
+			"editTitle": "Xarajatni oʻzgartirish",
+			"over": "Rejadan oshdi"
 		},
 		"stagePayments": {
 			"title": "Toʻlovlar",
@@ -771,7 +803,7 @@
 			"note": "Izoh",
 			"markPaid": "Toʻlandi deb belgilash",
 			"markPending": "Kutilmoqda deb belgilash",
-			"empty": "Toʻlovlar yoʻq",
+			"empty": "Toʻlovlar hali yoʻq",
 			"invalidAmount": "Summani toʻgʻri kiriting",
 			"fullyPaid": "Toʻliq toʻlangan",
 			"date": "Toʻlov sanasi",
@@ -786,7 +818,8 @@
 			"deletePaymentDetails": "{count, plural, =0 {Toʻlov butunlay oʻchiriladi.} other {Toʻlov va uning hisob-fakturalari (#) butunlay oʻchiriladi.}}",
 			"invoicesAttached": "{count} ta faktura biriktirildi",
 			"invoiceCount": "Hisob-fakturalar: {count}",
-			"uploading": "Yuklanmoqda: {done}/{total}"
+			"uploading": "Yuklanmoqda: {done}/{total}",
+			"deleted": "Toʻlov oʻchirildi"
 		},
 		"stageActions": {
 			"complete": "Bosqichni yakunlash",
@@ -799,7 +832,7 @@
 			"reopened": "Bosqich qayta ochildi",
 			"reopenNotLast": "Faqat oxirgi yakunlangan bosqichni bekor qilish mumkin",
 			"reopenNotCompleted": "Bu bosqich yakunlanmagan",
-			"mergeHint": "Bu bosqichni yakunlasangiz, keyingi bosqich ham birga yakunlanadi."
+			"mergeHint": "Bu bosqichni yakunlasangiz, keyingi bosqich ham birga yakunlanadi"
 		},
 		"stageDeadline": {
 			"title": "Bosqich muddati",
@@ -822,10 +855,13 @@
 			"typedOnly": "Ishlab chiqarish loyihalari",
 			"stage": "Bosqich",
 			"allStages": "Barcha bosqichlar",
-			"selectTypeFirst": "Avval turni tanlang"
+			"selectTypeFirst": "Avval turni tanlang",
+			"allStatuses": "Holati"
 		},
 		"poster": {
-			"change": "Poster oʻzgartirish"
+			"change": "Poster oʻzgartirish",
+			"add": "Poster qoʻshish",
+			"removeConfirm": "Poster oʻchirilsinmi?"
 		},
 		"edit": {
 			"button": "Tahrirlash",
@@ -852,7 +888,69 @@
 			"oyin": "Raqamli oʻyin",
 			"dublyaj": "Dublyaj",
 			"boshqa": "Boshqa"
-		}
+		},
+		"created": "Loyiha yaratildi",
+		"saved": "Oʻzgarishlar saqlandi",
+		"funding": {
+			"state": "Davlat mablagʻi",
+			"sponsor": "Homiy mablagʻi"
+		},
+		"money": {
+			"title": "Mablagʻ",
+			"needed": "Kerak",
+			"paid": "Oʻtkazilgan",
+			"left": "Qoldi",
+			"none": "Mablagʻ hali oʻtkazilmagan",
+			"notSet": "Summa hali yozilmagan",
+			"full": "Toʻliq oʻtkazilgan",
+			"paidOf": "{paid} / {needed}",
+			"add": "Toʻlov qoʻshish",
+			"addHint": "Studiyaga oʻtkazib boʻlingan pulni yozing",
+			"saved": "Toʻlov saqlandi",
+			"amount": "Summa, soʻmda",
+			"date": "Oʻtkazilgan sana",
+			"note": "Izoh (ixtiyoriy)"
+		},
+		"team": {
+			"title": "Ijodiy jamoa",
+			"add": "Qoʻshish",
+			"pickRole": "Kimni qoʻshasiz?",
+			"editTitle": "Jamoa aʼzosi",
+			"name": "Ism va familiya",
+			"phone": "Telefon (ixtiyoriy)",
+			"changeRole": "Oʻzgartirish",
+			"saved": "Jamoa saqlandi",
+			"removed": "Jamoadan olib tashlandi",
+			"removeConfirm": "{name} jamoadan olib tashlansinmi?",
+			"empty": "Jamoa hali kiritilmagan",
+			"role": {
+				"director": "Rejissyor",
+				"screenwriter": "Ssenariy muallifi",
+				"author": "Muallif",
+				"producer": "Prodyuser",
+				"operator": "Operator",
+				"editor": "Montajchi",
+				"artist": "Rassom",
+				"composer": "Kompozitor",
+				"sound": "Ovoz rejissyori",
+				"costume": "Kostyum rassomi",
+				"makeup": "Grimchi",
+				"vfx": "Kompyuter grafikasi",
+				"animator": "Animator",
+				"actor": "Aktyor",
+				"assistant": "Rejissyor yordamchisi",
+				"other": "Boshqa"
+			}
+		},
+		"text": {
+			"more": "Toʻliq oʻqish",
+			"less": "Yigʻish"
+		},
+		"form": {
+			"main": "Asosiy maʼlumot"
+		},
+		"emptyHint": "Boshqa soʻz yozib koʻring yoki filtrni tozalang",
+		"count": "{n} ta loyiha"
 	},
 	"employees": {
 		"pageTitle": "Xodimlar",
@@ -872,8 +970,7 @@
 			"main": "Asosiy",
 			"documents": "Hujjatlar",
 			"history": "Lavozim tarixi",
-			"leaves": "Tatillar",
-			"notes": "HR yozuvlari"
+			"leaves": "Taʼtillar"
 		},
 		"profile": {
 			"sectionTitle": "Profil",
@@ -891,15 +988,13 @@
 			"education": "Maʼlumot",
 			"hr_notes": "HR yozuvlari",
 			"printPdf": "PDF kartochka",
-			"viewOnly": "Faqat koʻrish.",
-			"notesNote": "Yozuvlar faqat HR uchun koʻrinadi."
+			"notesNote": "Yozuvlar faqat HR uchun koʻrinadi"
 		},
 		"docs": {
 			"type": "Hujjat turi",
 			"title": "Sarlavha",
 			"file": "Fayl",
 			"upload": "Yuklash",
-			"uploaded": "Yuklanildi",
 			"noDocs": "Hujjatlar yoʻq",
 			"types": {
 				"contract": "Mehnat shartnomasi",
@@ -908,13 +1003,10 @@
 				"medical": "Tibbiy maʼlumotnoma",
 				"certificate": "Sertifikat",
 				"other": "Boshqa"
-			}
+			},
+			"add": "Hujjat qoʻshish"
 		},
 		"history": {
-			"date": "Sana",
-			"from": "Avvalgi",
-			"to": "Yangi",
-			"reason": "Sababi",
 			"noHistory": "Oʻzgarishlar yoʻq"
 		},
 		"changePosition": {
@@ -929,16 +1021,19 @@
 		},
 		"archive": {
 			"btn": "Arxivlash",
-			"btnRestore": "Tiklash"
-		}
+			"btnRestore": "Tiklash",
+			"title": "Xodimni arxivlash",
+			"date": "Ishdan ketgan sana"
+		},
+		"invited": "Taklif yuborildi",
+		"sendInvite": "Taklif yuborish",
+		"changePhoto": "Suratni almashtirish"
 	},
 	"departments": {
 		"pageTitle": "Boʻlimlar",
 		"addBtn": "Boʻlim qoʻshish",
 		"table": {
-			"name": "Nomi",
-			"head": "Rahbar",
-			"members": "Aʼzolar"
+			"head": "Rahbar"
 		},
 		"fields": {
 			"name": "Nomi",
@@ -950,13 +1045,15 @@
 			"nameUzLatn": "Nomi (Oʻzbek lotin)",
 			"nameUzCyrl": "Nomi (Oʻzbek kiril)"
 		},
-		"empty": "Boʻlimlar yoʻq"
+		"empty": "Boʻlimlar yoʻq",
+		"editTitle": "Boʻlimni tahrirlash",
+		"deleteConfirm": "«{name}» boʻlimi oʻchirilsinmi?"
 	},
 	"contractors": {
 		"pageTitle": "Studiyalar",
 		"pendingTitle": "Tasdiqlash kutilmoqda",
 		"allTitle": "Barcha studiyalar",
-		"none": "Yoʻq.",
+		"none": "Studiya topilmadi",
 		"reason": "Sababi",
 		"uploadLogo": "Logo yuklash",
 		"logoSaved": "Logo saqlandi",
@@ -983,7 +1080,8 @@
 			"contactPerson": "Masʼul shaxs",
 			"email": "Email (login)",
 			"password": "Parol",
-			"phone": "Telefon"
+			"phone": "Telefon",
+			"passwordHint": "Kamida 6 ta belgi"
 		},
 		"detail": {
 			"tabs": {
@@ -991,7 +1089,8 @@
 				"projects": "Loyihalar",
 				"chat": "Suhbat",
 				"docs": "Hujjatlar",
-				"gallery": "Galereya"
+				"gallery": "Galereya",
+				"tasks": "Vazifalar"
 			},
 			"specialization": "Ixtisoslashuv",
 			"notes": "Ichki qaydlar",
@@ -1018,7 +1117,8 @@
 				"name": "Papka nomi",
 				"cancel": "Bekor qilish",
 				"createBtn": "Yaratish"
-			}
+			},
+			"website": "Sayt"
 		},
 		"total": "Jami",
 		"approvedTitle": "Tasdiqlangan",
@@ -1037,12 +1137,14 @@
 		"scorecard": {
 			"title": "Samaradorlik",
 			"onTime": "Muddatida",
-			"completedStages": "Yakunlangan bosqich",
-			"avgDuration": "Oʻrtacha bosqich",
+			"completedStages": "Tugagan bosqichlar",
+			"avgDuration": "Bosqichga oʻrtacha",
 			"days": "{n} kun",
 			"revisions": "Qaytarishlar",
 			"projects": "Loyihalar"
-		}
+		},
+		"addShort": "Qoʻshish",
+		"search": "Studiya yoki loyiha nomi"
 	},
 	"reports": {
 		"standupTitle": "Kunlik standup",
@@ -1052,7 +1154,7 @@
 		"blockers": "Toʻsiqlar",
 		"myHistory": "Mening tarixim",
 		"teamReports": "Jamoa hisobotlari (14 kun)",
-		"noHistory": "Tarix yoʻq.",
+		"noHistory": "Tarix yoʻq",
 		"submit": "Topshirish",
 		"update": "Yangilash",
 		"done": "Bajarildi",
@@ -1065,9 +1167,9 @@
 		"pending": "Tasdiqlash kutilmoqda",
 		"calendar": "Tatillar kalendari",
 		"types": {
-			"vacation": "Yillik tatil",
+			"vacation": "Yillik taʼtil",
 			"sick": "Kasallik varaqasi",
-			"unpaid": "Toʻlovsiz tatil",
+			"unpaid": "Toʻlovsiz taʼtil",
 			"other": "Boshqa"
 		},
 		"fields": {
@@ -1076,30 +1178,73 @@
 			"end": "Tugashi",
 			"reason": "Sababi"
 		},
-		"none": "Tatillar yoʻq."
+		"none": "Taʼtillar yoʻq"
 	},
 	"notifications": {
 		"pageTitle": "Bildirishnomalar",
-		"markAllRead": "Hammasini oʻqilgan deb belgilash",
+		"markAllRead": "Hammasi oʻqildi",
 		"open": "Ochish",
-		"empty": "Bildirishnomalar yoʻq.",
+		"empty": "Bildirishnomalar yoʻq",
 		"viewAll": "Hammasini koʻrish"
 	},
 	"audit": {
 		"pageTitle": "Faoliyat jurnali",
-		"table": {
-			"time": "Vaqt",
-			"user": "Foydalanuvchi",
-			"action": "Amal",
-			"entity": "Obyekt",
-			"ip": "IP"
+		"empty": "Yozuvlar yoʻq",
+		"system": "Tizim",
+		"views": {
+			"all": "Barchasi",
+			"changes": "Oʻzgarishlar",
+			"studios": "Studiyalar"
 		},
-		"empty": "Yozuvlar yoʻq."
+		"actions": {
+			"login": "Tizimga kirdi",
+			"projectCreated": "Loyiha qoʻshdi",
+			"projectUpdated": "Loyihani oʻzgartirdi",
+			"projectDeleted": "Loyihani oʻchirdi",
+			"projectCompleted": "Loyihani tugatdi",
+			"projectStudio": "Loyiha studiyasini oʻzgartirdi",
+			"team": "Ijodiy jamoani oʻzgartirdi",
+			"poster": "Loyiha rasmini oʻzgartirdi",
+			"docAdded": "Hujjat yukladi",
+			"docRemoved": "Hujjatni oʻchirdi",
+			"docMoved": "Hujjat papkasini oʻzgartirdi",
+			"smeta": "Smetani oʻzgartirdi",
+			"message": "Xabar yozdi",
+			"paymentAdded": "Toʻlov qoʻshdi",
+			"paymentUpdated": "Toʻlovni oʻzgartirdi",
+			"paymentDeleted": "Toʻlovni oʻchirdi",
+			"stageUpdated": "Bosqichni oʻzgartirdi",
+			"stageSubmitted": "Bosqichni tekshiruvga yubordi",
+			"stageCompleted": "Bosqichni qabul qildi",
+			"stageReturned": "Bosqichni qaytardi",
+			"requestSent": "Soʻrov yubordi",
+			"requestDecided": "Soʻrovga javob berdi",
+			"taskCreated": "Vazifa berdi",
+			"taskUpdated": "Vazifani oʻzgartirdi",
+			"taskDeleted": "Vazifani oʻchirdi",
+			"taskResponse": "Vazifaga javob berdi",
+			"employeeInvited": "Xodim qoʻshdi",
+			"employeeUpdated": "Xodim maʼlumotini oʻzgartirdi",
+			"employeeArchived": "Xodimni arxivladi",
+			"employeeRestored": "Xodimni tikladi",
+			"positionChanged": "Lavozimni oʻzgartirdi",
+			"passwordReset": "Parolni tikladi",
+			"department": "Boʻlimni oʻzgartirdi",
+			"studioCreated": "Studiya qoʻshdi",
+			"studioUpdated": "Studiya maʼlumotini oʻzgartirdi",
+			"studioDeleted": "Studiyani oʻchirdi",
+			"studioApproved": "Studiyani tasdiqladi",
+			"studioRejected": "Studiyani rad etdi",
+			"ndaAccepted": "NDA shartlarini qabul qildi",
+			"permissions": "Ruxsatlarni oʻzgartirdi",
+			"maintenance": "Texnik rejimni oʻzgartirdi",
+			"report": "Hafta xulosasini yozdi"
+		}
 	},
 	"settings": {
 		"pageTitle": "Sozlamalar",
 		"tabs": {
-			"personal": "Shaxsiy",
+			"personal": "Til va koʻrinish",
 			"notifications": "Bildirishnomalar",
 			"security": "Xavfsizlik",
 			"telegram": "Telegram"
@@ -1110,12 +1255,9 @@
 			"timezone": "Vaqt mintaqasi"
 		},
 		"notifs": {
-			"inApp": "Tizim ichida bildirishnomalar",
-			"email": "Email",
-			"taskAssigned": "Vazifa yuklanganda",
+			"inApp": "Platforma ichida",
+			"email": "Elektron pochtaga",
 			"deadline": "Muddat eslatmalari va ertalabki xulosa",
-			"comments": "Yangi sharhlar",
-			"mentions": "Esga olishlar",
 			"standup": "Standup eslatmasi"
 		},
 		"security": {
@@ -1123,8 +1265,7 @@
 			"current": "Joriy parol",
 			"newPass": "Yangi parol (kamida 8 belgi)",
 			"change": "Oʻzgartirish",
-			"twoFa": "Ikki bosqichli autentifikatsiya",
-			"twoFaEnabled": "2FA yoqilgan.",
+			"twoFa": "Ikki bosqichli kirish",
 			"startSetup": "Sozlashni boshlash",
 			"manualEntry": "Yoki maxfiy kalitni qoʻlda kiriting:",
 			"codePlaceholder": "6 raqamli kod",
@@ -1142,10 +1283,12 @@
 				"too_short": "Yangi parol kamida 8 belgidan iborat boʻlsin",
 				"not_setup": "Avval 2FA sozlang",
 				"invalid_code": "Kod notoʻgʻri"
-			}
+			},
+			"twoFaOn": "Yoqilgan",
+			"twoFaHint": "Kirishda parol bilan birga telefoningizdagi ilova bergan kod ham soʻraladi"
 		},
 		"telegram": {
-			"connected": "Bogʻlangan.",
+			"connected": "Bogʻlangan",
 			"disconnect": "Uzish",
 			"hint": "Bogʻlash uchun: pastdan kod hosil qiling va uni Telegram botiga yuboring.",
 			"generate": "Kod hosil qilish",
@@ -1154,7 +1297,7 @@
 		"theme": {
 			"light": "Yorugʻ",
 			"dark": "Qorongʻi",
-			"system": "Tizimga mos"
+			"system": "Avto"
 		},
 		"lang": {
 			"uz-latn": "Oʻzbekcha (lotin)",
@@ -1162,7 +1305,8 @@
 			"ru": "Ruscha",
 			"en": "Inglizcha",
 			"oz": "Oʻzbekcha (yangi lotin)"
-		}
+		},
+		"language": "Til"
 	},
 	"contractor": {
 		"accountUnderReview": "Hisob tekshiruvda",
@@ -1183,7 +1327,7 @@
 			"completed": "Yakunlangan",
 			"total": "Jami",
 			"myProjects": "Mening loyihalarim",
-			"noProjects": "Sizga loyihalar biriktirilmagan.",
+			"noProjects": "Sizga loyihalar biriktirilmagan",
 			"averageRating": "Oʻrtacha reyting"
 		},
 		"profile": {
@@ -1194,7 +1338,7 @@
 			"status": "Holat",
 			"rating": "Reyting",
 			"specialization": "Mutaxassisligi",
-			"noCompany": "Bogʻlangan kompaniya yoʻq.",
+			"noCompany": "Bogʻlangan kompaniya yoʻq",
 			"contact": "Aloqa",
 			"appearance": "Koʻrinish",
 			"theme": "Mavzu",
@@ -1215,7 +1359,7 @@
 			"stages": "Bosqichlar"
 		},
 		"docs": {
-			"mediaHint": "Hujjat yoki foto qoʻshing — katta rasmlar avtomatik siqiladi. Cheklov: {max}"
+			"mediaHint": "Hujjat yoki rasm, {max} gacha"
 		},
 		"chats": {
 			"title": "Chatlar",
@@ -1223,7 +1367,6 @@
 			"curator": "Nazoratchi masʼul",
 			"noCurator": "Nazoratchi masʼul tayinlanmagan",
 			"noMessages": "Xabar yoʻq",
-			"subtitle": "Loyihalar boʻyicha nazoratchi masʼul bilan yozishing",
 			"openProject": "Loyihani ochish"
 		},
 		"submitWork": "Ishni topshirish",
@@ -1248,9 +1391,9 @@
 			"onLeave": "Hozir tatilda",
 			"pendingInvites": "Kutilayotgan takliflar",
 			"birthdays": "Bu haftadagi tugʻilgan kunlar",
-			"noBirthdays": "Bu hafta tugʻilgan kun yoʻq.",
+			"noBirthdays": "Bu hafta tugʻilgan kun yoʻq",
 			"departments": "Boʻlimlar",
-			"noDepartments": "Hozircha boʻlimlar yoʻq."
+			"noDepartments": "Hozircha boʻlimlar yoʻq"
 		},
 		"manager": {
 			"tasks30": "Vazifalar (30 kun)",
@@ -1265,15 +1408,15 @@
 			"mostOverdueDesc": "Hozir kechikkan vazifalari koʻp boʻlganlar",
 			"deptLoad": "Boʻlimlar yuklamasi",
 			"deptLoadDesc": "Hozirgi faol vazifalar boʻlim kesimida",
-			"deptEmpty": "Faol vazifalar yoʻq.",
+			"deptEmpty": "Faol vazifalar yoʻq",
 			"upcoming": "Yaqin muddatlar (7 kun)",
 			"upcomingDesc": "Keyingi 7 kunda bajarilishi kerak boʻlganlar",
-			"upcomingEmpty": "Yaqin muddatda vazifa yoʻq.",
+			"upcomingEmpty": "Yaqin muddatda vazifa yoʻq",
 			"projectsHealth": "Loyihalar holati",
 			"projectsHealthDesc": "Faol loyihalar progressi va xatar belgilari",
-			"projectsEmpty": "Faol loyiha yoʻq.",
-			"noCompletions": "Hali yakunlash yoʻq.",
-			"allOnTrack": "Hammasi muddatida.",
+			"projectsEmpty": "Faol loyiha yoʻq",
+			"noCompletions": "Hali yakunlash yoʻq",
+			"allOnTrack": "Hammasi muddatida",
 			"kpiActiveProjects": "Faol loyihalar",
 			"kpiOverdueStages": "Muddati oʻtgan bosqichlar",
 			"kpiDueSoon": "Bu hafta muddati",
@@ -1285,7 +1428,7 @@
 			"projectsTotal": "Jami",
 			"stageBoard": "Bosqich muddatlari",
 			"stageBoardDesc": "Faol bosqichlar — eng shoshilinchidan boshlab",
-			"stageBoardEmpty": "Muddati belgilangan faol bosqich yoʻq.",
+			"stageBoardEmpty": "Muddati belgilangan faol bosqich yoʻq",
 			"paymentsTitle": "Toʻlovlar koʻrinishi",
 			"paymentsDesc": "Barcha loyihalar boʻyicha reja va toʻlovlar"
 		},
@@ -1307,10 +1450,11 @@
 		"currentStatus": {
 			"title": "Loyihalar joriy holati",
 			"subtitle": "Har bir loyihaning hozirgi holati",
-			"search": "Loyiha nomi yoki holat boʻyicha qidirish…",
+			"search": "Loyiha nomi yoki holati",
 			"empty": "Hali joriy holat kiritilmagan",
 			"notSet": "Holat kiritilmagan",
-			"count": "{n} ta loyiha"
+			"count": "{n} ta loyiha",
+			"more": "Yana {n} ta"
 		},
 		"workload": {
 			"title": "Jamoa yuklamasi",
@@ -1343,25 +1487,23 @@
 		}
 	},
 	"commandPalette": {
-		"placeholder": "Loyiha, vazifa, xodim, studiya yoki tanlov qidiring...",
-		"hint": "Ochish/yopish uchun Ctrl + K bosing.",
-		"groupPages": "Sahifalar",
-		"noResults": "Natija yoʻq.",
+		"placeholder": "Film, rejissyor yoki studiya nomi",
+		"hint": "Kamida 2 ta harf yozing",
+		"noResults": "Natija yoʻq",
 		"open": "Qidiruv",
 		"searching": "Qidirilmoqda...",
 		"groups": {
 			"projects": "Loyihalar",
-			"tasks": "Vazifalar",
 			"employees": "Xodimlar",
-			"studios": "Studiyalar",
-			"contests": "Tanlovlar"
+			"studios": "Studiyalar"
 		}
 	},
 	"header": {
 		"searchPlaceholder": "Vazifalarni qidirish...",
 		"accountSettings": "Sozlamalar",
 		"signOut": "Chiqish",
-		"signedInAs": "Tizimga kirgan"
+		"signedInAs": "Tizimga kirgan",
+		"menu": "Menyu"
 	},
 	"landing": {
 		"hero": "Ichki ijro boshqaruv tizimi",
@@ -1372,7 +1514,16 @@
 	"theme": {
 		"toggleLabel": "Mavzuni almashtirish",
 		"darkOn": "Qorongʻi mavzu",
-		"lightOn": "Yorugʻ mavzu"
+		"lightOn": "Yorugʻ mavzu",
+		"background": "Fon rangi",
+		"tone": {
+			"gold": "Oltin",
+			"graphite": "Grafit",
+			"blue": "Koʻk",
+			"green": "Yashil",
+			"violet": "Binafsha",
+			"garnet": "Anor"
+		}
 	},
 	"inbox": {
 		"awaitingApproval": "Tasdigʻimni kutmoqda",
@@ -1545,13 +1696,12 @@
 		"title": "Egasi paneli",
 		"permissions": {
 			"title": "Ruxsatlar",
-			"subtitle": "Xodimlarga qoʻshimcha huquqlar bering yoki oling. Roʻyxatdagi asosiy huquqlar saqlanadi.",
+			"subtitle": "Asosiy huquqlar oʻzgarmaydi, bu yerda faqat qoʻshimcha huquqlar beriladi",
 			"caps": {
 				"projects_edit": "Loyihalarni tahrirlash",
 				"money_view": "Moliyani koʻrish",
 				"projects_upload_docs": "Hujjat yuklash",
-				"contractors_chat_read": "Studiya suhbatlarini oʻqish",
-				"tasks_supervise": "Barcha topshiriqlarni yopish"
+				"contractors_chat_read": "Studiya suhbatlarini oʻqish"
 			}
 		},
 		"passwordReset": {
@@ -1569,20 +1719,6 @@
 			"done": "Tayyor",
 			"resultHint": "Parolni xodimga yetkazing. Kirgach, Sozlamalarda oʻz parolini qoʻysin. Bu parol qayta koʻrsatilmaydi."
 		},
-		"fishka": {
-			"title": "Fishka raqamlari",
-			"subtitle": "Har bir turning keyingi hujjatiga beriladigan raqam. Band raqam kiritilsa, undan keyingi boʻsh raqam olinadi.",
-			"label": {
-				"xat": "Keyingi raqam: Xat",
-				"xdfu": "Keyingi raqam: XDFU"
-			},
-			"hint": {
-				"xat": "Xat turidagi topshiriqlar, 760 dan",
-				"xdfu": "Xizmat davomida foydalanish uchun materiallar, 34 dan"
-			},
-			"saved": "Keyingi xat №{number} raqamini oladi"
-		},
-		"statsTitle": "Tizim statistikasi",
 		"stats": {
 			"users": "Foydalanuvchilar",
 			"projects": "Loyihalar",
@@ -1593,36 +1729,12 @@
 			"companies": "Studiyalar",
 			"departments": "Boʻlimlar",
 			"notifications": "Bildirishnomalar",
-			"logs": "Log yozuvlari",
 			"dbSize": "Baza hajmi",
-			"connections": "Ulanishlar",
 			"activeSuffix": "faol",
 			"pending": "Kutilayotgan toʻlov"
 		},
-		"changes": {
-			"title": "Soʻnggi oʻzgarishlar",
-			"add": "Qoʻshildi",
-			"delete": "Oʻchirildi",
-			"update": "Oʻzgartirildi",
-			"empty": "Hozircha oʻzgarishlar yoʻq"
-		},
 		"logs": {
-			"title": "Barcha loglar",
-			"latest": "Soʻnggi 500 ta koʻrsatilmoqda — toʻliq roʻyxat XLSXʼda"
-		},
-		"studioActivity": {
-			"title": "Studiyalar faoliyati",
-			"subtitle": "Faqat studiyalarning platformaga kirishlari va harakatlari",
-			"studio": "Studiya",
-			"empty": "Hozircha faoliyat yoʻq",
-			"actions": {
-				"login": "Tizimga kirdi",
-				"deliverableSubmitted": "Ish topshirdi",
-				"taskResponse": "Vazifaga javob berdi",
-				"docAdded": "Hujjat yukladi",
-				"docRemoved": "Hujjatni oʻchirdi",
-				"ndaAccepted": "NDAʼni qabul qildi"
-			}
+			"title": "Faoliyat jurnali"
 		},
 		"system": {
 			"title": "Dev vositalar va tizim",
@@ -1633,7 +1745,6 @@
 			"memory": "Xotira",
 			"database": "Maʼlumotlar bazasi",
 			"connections": "Ulanishlar",
-			"topTables": "Eng katta jadvallar",
 			"backup": "Zaxira nusxa",
 			"backupLatest": "Soʻnggi zaxira",
 			"backupSize": "Hajmi",
@@ -1647,13 +1758,14 @@
 		"maintenance": {
 			"title": "Texnik rejim",
 			"label": "Texnik pauza",
-			"offHint": "Oʻchiq — sayt hamma uchun ochiq.",
-			"onHint": "Yoqilgan — hamma texnik sahifani koʻradi, faqat siz kirasiz.",
-			"confirmOn": "Texnik rejim yoqilsinmi? Sizdan boshqa hamma texnik sahifaga yoʻnaltiriladi.",
+			"offHint": "Oʻchirilgan, sayt hamma uchun ochiq",
+			"onHint": "Yoqilgan, saytga faqat siz kira olasiz",
+			"confirmOn": "Sizdan boshqa hamma texnik sahifani koʻradi",
 			"turnedOn": "Texnik rejim yoqildi",
 			"turnedOff": "Texnik rejim oʻchirildi",
 			"error": "Xatolik",
-			"activeWarning": "Hozir faqat siz kira olasiz"
+			"confirmTitle": "Texnik pauza yoqilsinmi?",
+			"turnOn": "Yoqish"
 		}
 	},
 	"normative": {
@@ -1709,7 +1821,7 @@
 		"next": "Keyingi"
 	},
 	"calendar": {
-		"title": "Ishlab chiqarish kalendari",
+		"title": "Kalendar",
 		"today": "Bugun",
 		"empty": "Bu oyda hodisalar yoʻq",
 		"prevMonth": "Oldingi oy",
@@ -1719,37 +1831,39 @@
 			"task": "Vazifa",
 			"meeting": "Majlis"
 		},
-		"more": "Yana {n} ta"
+		"more": "Yana {n} ta",
+		"projectDeadline": "Loyiha topshiriladi"
 	},
 	"review": {
 		"turn": {
 			"studio": "Sizning navbatingiz",
 			"org": "Koʻrib chiqilmoqda",
 			"studioStaff": "Studiyada",
-			"orgStaff": "Sizda — koʻrib chiqing"
+			"orgStaff": "Siz koʻrib chiqing"
 		},
 		"status": {
 			"in_progress": "Ishlanmoqda",
 			"submitted": "Koʻrib chiqilmoqda",
-			"changes_requested": "Oʻzgartirish soʻraldi",
+			"changes_requested": "Tuzatish kerak",
 			"accepted": "Qabul qilindi"
 		},
-		"submit": "Koʻrib chiqishga yuborish",
-		"resubmit": "Qayta yuborish",
-		"submittedWait": "Yuborildi, koʻrib chiqilmoqda",
+		"submit": "Topshirish",
+		"resubmit": "Qayta topshirish",
+		"submittedWait": "Topshirildi",
 		"addFile": "Fayl qoʻshish",
 		"requirements": "Talablar",
 		"noRequirements": "Talablar koʻrsatilmagan",
-		"accept": "Qabul qilish va davom etish",
-		"requestChanges": "Oʻzgartirish soʻrash",
+		"accept": "Qabul qilish",
+		"requestChanges": "Qaytarish",
 		"notePlaceholder": "Nima tuzatish kerak?",
-		"awaitingReview": "Studiya ishni yubordi — koʻrib chiqing",
+		"awaitingReview": "Studiya ishni yubordi. Koʻrib chiqing",
 		"needsYou": "Sizdan kutilmoqda",
 		"nothingToSubmit": "Avval fayl yuklang",
 		"submitSuccess": "Koʻrib chiqishga yuborildi",
-		"changesSent": "Oʻzgartirish soʻraldi",
+		"changesSent": "Studiyaga qaytarildi",
 		"cancel": "Bekor qilish",
-		"changesRequestedTitle": "Oʻzgartirish soʻraldi"
+		"changesRequestedTitle": "Tuzatish kerak",
+		"submitConfirm": "Ishni topshirasizmi?"
 	},
 	"conversation": {
 		"participants": "ishtirokchi",
@@ -1764,27 +1878,27 @@
 	},
 	"studio": {
 		"currentStatus": {
-			"title": "Joriy holat",
-			"hint": "Loyiha qaysi bosqichda va nima qilinayotganini qisqacha yozing — xodimlar buni darhol koʻradi.",
-			"placeholder": "Masalan: 2-bosqich — ssenariy yakunlanmoqda, montaj 15-oktabrda boshlanadi.",
+			"title": "Jarayon",
+			"hint": "Har bir qadamni yangi qatordan yozing, oxirgisi eng pastda tursin",
+			"placeholder": "Masalan: Ssenariy qabul qilindi",
 			"edit": "Yangilash",
 			"save": "Saqlash",
 			"cancel": "Bekor qilish",
-			"empty": "Joriy holat hali yozilmagan.",
-			"updatedBy": "{name} — {time}",
+			"empty": "Jarayon hali yozilmagan",
+			"updatedBy": "{name}, {time}",
 			"byStudio": "Studiya",
-			"saved": "Joriy holat saqlandi"
+			"saved": "Jarayon saqlandi"
 		},
 		"progress": {
 			"title": "Bajarilish holati",
-			"hint": "Faol bosqich qanchalik bajarilganini belgilang — kurator real vaqtda koʻradi.",
+			"hint": "Bosqichning qancha qismi tayyorligini belgilang",
 			"percent": "Bajarildi",
 			"note": "Izoh",
 			"notePlaceholder": "Nima tayyor, nima qoldi (ixtiyoriy)",
 			"submit": "Yuborish",
 			"saved": "Bajarilish holati yuborildi",
 			"reported": "Studiya maʼlumoti",
-			"none": "Studiya hali bajarilish holatini yubormagan."
+			"none": "Studiya hali bajarilish holatini yubormagan"
 		},
 		"requests": {
 			"title": "Soʻrovlar",
@@ -1799,7 +1913,7 @@
 			"reasonBlocker": "Nima ishni toʻxtatayotganini batafsil yozing",
 			"send": "Yuborish",
 			"sent": "Soʻrov yuborildi",
-			"empty": "Soʻrovlar yoʻq.",
+			"empty": "Soʻrovlar yoʻq",
 			"approve": "Tasdiqlash",
 			"reject": "Rad etish",
 			"resolve": "Hal qilindi",
@@ -1818,13 +1932,13 @@
 			}
 		},
 		"errors": {
-			"forbidden": "Bu amal uchun ruxsat yoʻq.",
-			"stage_not_active": "Bosqich faol emas.",
-			"stage_completed": "Bosqich allaqachon yakunlangan.",
-			"already_pending": "Bu turdagi soʻrov allaqachon koʻrib chiqilmoqda.",
-			"deadline_in_past": "Yangi muddat oʻtgan sana boʻlishi mumkin emas.",
-			"deadline_not_later": "Yangi muddat joriy muddatdan keyin boʻlishi kerak.",
-			"already_decided": "Bu soʻrov boʻyicha qaror allaqachon qabul qilingan.",
+			"forbidden": "Bu amal uchun ruxsat yoʻq",
+			"stage_not_active": "Bosqich faol emas",
+			"stage_completed": "Bosqich allaqachon yakunlangan",
+			"already_pending": "Bu turdagi soʻrov allaqachon koʻrib chiqilmoqda",
+			"deadline_in_past": "Yangi muddat oʻtgan sana boʻlishi mumkin emas",
+			"deadline_not_later": "Yangi muddat joriy muddatdan keyin boʻlishi kerak",
+			"already_decided": "Bu soʻrov boʻyicha qaror allaqachon qabul qilingan",
 			"generic": "Xatolik yuz berdi. Qayta urinib koʻring."
 		},
 		"payments": {
@@ -1833,7 +1947,7 @@
 			"paid": "Toʻlangan",
 			"pending": "Kutilmoqda",
 			"total": "Jami",
-			"empty": "Hozircha toʻlovlar yoʻq.",
+			"empty": "Toʻlovlar hali yoʻq",
 			"project": "Loyiha",
 			"stage": "Bosqich",
 			"amount": "Summa",
@@ -1843,12 +1957,12 @@
 		"documents": {
 			"title": "Hujjatlar",
 			"subtitle": "Barcha loyihalaringizdagi fayllar bir joyda",
-			"empty": "Hozircha hujjatlar yoʻq."
+			"empty": "Hujjatlar hali yoʻq"
 		},
 		"deadlines": {
 			"title": "Muddatlar",
 			"subtitle": "Yakunlanmagan bosqichlarning yaqinlashayotgan muddatlari",
-			"empty": "Yaqin muddatlar yoʻq.",
+			"empty": "Yaqin muddatlar yoʻq",
 			"overdue": "{n} kun kechikdi",
 			"today": "Bugun",
 			"tomorrow": "Ertaga",
@@ -1868,8 +1982,8 @@
 				"pendingRequests": "Ochiq soʻrovlar"
 			},
 			"needsAction": "Sizdan kutilmoqda",
-			"needsActionEmpty": "Hozir sizdan kutilayotgan ish yoʻq — ajoyib!",
-			"changesRequested": "Oʻzgartirish soʻraldi",
+			"needsActionEmpty": "Hozir sizdan ish kutilmayapti",
+			"changesRequested": "Tuzatish kerak",
 			"inProgress": "Jarayonda",
 			"upcoming": "Yaqin muddatlar",
 			"paymentsSummary": "Toʻlovlar",
@@ -1880,8 +1994,8 @@
 		"staffQueue": {
 			"title": "Studiya soʻrovlari",
 			"subtitle": "Muddatni uzaytirish va muammolar boʻyicha studiyalardan kelgan soʻrovlar",
-			"empty": "Ochiq soʻrovlar yoʻq.",
-			"pendingOnly": "Faqat kutilayotganlar",
+			"empty": "Soʻrovlar yoʻq",
+			"pendingOnly": "Kutilmoqda",
 			"all": "Barchasi",
 			"link": "Soʻrovlar",
 			"studio": "Studiya"
@@ -1983,7 +2097,7 @@
 			}
 		},
 		"deadlineSlippage": {
-			"title": "Muddat surilishi tahlili",
+			"title": "Muddatlar surilishi",
 			"subtitle": "Bosqich muddatlari qanchaga surilgani, kim tomonidan va nima sababdan",
 			"reasonLabel": "Muddatni oʻzgartirish sababi (ixtiyoriy)",
 			"historyTitle": "Muddat tarixi",
@@ -2001,25 +2115,25 @@
 			"project": "Loyiha",
 			"studio": "Studiya",
 			"type": "Turi",
-			"baselineEnd": "Dastlabki tugash sanasi",
-			"currentEnd": "Joriy tugash sanasi",
-			"slipDays": "Surilish (kun)",
-			"reschedules": "Koʻchirishlar soni",
-			"studioShare": "Studiya soʻrovlari ulushi",
-			"projectsTitle": "Loyihalar reytingi",
+			"baselineEnd": "Avvalgi sana",
+			"currentEnd": "Yangi sana",
+			"slipDays": "Surilgan",
+			"reschedules": "Koʻchirilgan",
+			"studioShare": "Studiya soʻrovi bilan",
+			"projectsTitle": "Loyihalar",
 			"projectsHint": "Joriy tugash sanasi dastlabkisidan necha kunga surilgani boʻyicha saralangan",
-			"studiosTitle": "Studiyalar kesimida",
-			"avgSlip": "Bosqichga oʻrtacha surilish",
-			"extApproved": "Uzaytirish tasdiqlangan",
-			"extRejected": "Uzaytirish rad etilgan",
-			"benchmarkTitle": "Rejalashtirish aniqligi",
-			"benchmarkHint": "Shablondagi meʼyor yakunlangan bosqichlarning haqiqiy davomiyligi bilan solishtiriladi. Namunasi 3 tadan kam bosqichlar koʻrsatilmaydi.",
+			"studiosTitle": "Studiyalar",
+			"avgSlip": "Oʻrtacha surilish",
+			"extApproved": "Uzaytirilgan",
+			"extRejected": "Rad etilgan",
+			"benchmarkTitle": "Bosqichlar davomiyligi",
+			"benchmarkHint": "Shablondagi reja va amalda ketgan kunlar",
 			"stage": "Bosqich",
-			"norm": "Meʼyor (kun)",
-			"median": "Mediana",
-			"p80": "P80",
-			"sample": "Namuna (n)",
-			"unrealisticNorm": "Meʼyor haqiqatdan past",
+			"norm": "Reja",
+			"median": "Odatda",
+			"p80": "80% holatda",
+			"sample": "Loyihalar soni",
+			"unrealisticNorm": "Reja juda qisqa",
 			"legendNorm": "Meʼyor",
 			"legendMedian": "Mediana",
 			"legendP80": "P80",
@@ -2029,7 +2143,7 @@
 			"export": "Excel",
 			"kpiSlipped": "Surilgan loyihalar",
 			"kpiReschedules": "Jami koʻchirishlar",
-			"kpiAvgSlip": "Loyiha boʻyicha oʻrtacha surilish",
+			"kpiAvgSlip": "Oʻrtacha surilish",
 			"filters": {
 				"type": "Loyiha turi",
 				"studio": "Studiya",
@@ -2172,41 +2286,41 @@
 			}
 		},
 		"paymentsRegister": {
-			"title": "Toʻlovlar reyestri",
+			"title": "Toʻlovlar",
 			"subtitle": "Barcha loyihalar boʻyicha bosqich toʻlovlari, qarzdorlik va prognoz",
 			"open": "Toʻlovlar",
-			"tabRegister": "Reestr",
-			"tabPayables": "Toʻlanishi kerak",
+			"tabRegister": "Roʻyxat",
+			"tabPayables": "Toʻlash kerak",
 			"tabForecast": "Prognoz",
-			"tabAnomalies": "Anomaliyalar",
+			"tabAnomalies": "Xatolar",
 			"date": "Sana",
 			"project": "Loyiha",
 			"studio": "Studiya",
 			"stage": "Bosqich",
 			"contract": "Shartnoma №",
 			"amount": "Summa",
-			"planned": "Reja summasi",
+			"planned": "Reja",
 			"status": "Holat",
 			"type": "Loyiha turi",
 			"note": "Izoh",
 			"createdBy": "Kiritgan",
 			"paid": "Toʻlangan",
 			"pending": "Kutilmoqda",
-			"markPaid": "Toʻlandi deb belgilash",
-			"markedPaid": "Toʻlov toʻlandi deb belgilandi",
+			"markPaid": "Toʻlandi",
+			"markedPaid": "Toʻlov saqlandi",
 			"totals": "Jami ({currency})",
-			"filters": "Filtrlar",
+			"filters": "Filtr",
 			"allStatuses": "Barcha holatlar",
 			"allStudios": "Barcha studiyalar",
 			"allProjects": "Barcha loyihalar",
 			"allTypes": "Barcha turlar",
-			"fromMonth": "Davr boshi (oy)",
-			"toMonth": "Davr oxiri (oy)",
-			"contractSearch": "Shartnoma raqami boʻyicha qidirish",
+			"fromMonth": "Qaysi oydan",
+			"toMonth": "Qaysi oygacha",
+			"contractSearch": "Shartnoma raqami",
 			"reset": "Tozalash",
 			"sort": "Saralash",
-			"sortDate": "Sana boʻyicha (yangilari avval)",
-			"sortAmount": "Summa boʻyicha (kattalari avval)",
+			"sortDate": "Yangilari avval",
+			"sortAmount": "Kattalari avval",
 			"sortProject": "Loyiha nomi boʻyicha",
 			"showing": "{from}–{to} / {total}",
 			"prev": "Oldingi",
@@ -2218,27 +2332,27 @@
 			"submittedAgo": "{days} kun oldin topshirilgan",
 			"submittedToday": "Bugun topshirilgan",
 			"unpaidAmount": "{amount} toʻlanmagan",
-			"upcoming": "Kutilayotgan majburiyatlar",
-			"upcomingHint": "Koʻrib chiqishga topshirilgan bosqichlar — qabul qilingach toʻlanishi kerak.",
+			"upcoming": "Tez orada toʻlanadi",
+			"upcomingHint": "Bu bosqichlar koʻrib chiqilmoqda. Qabul qilingach toʻlanadi.",
 			"forecast": "Prognoz",
-			"forecastHint": "Prognoz bosqich muddatlari asosida taxminiy hisoblangan",
+			"forecastHint": "Bosqichlarga summa va muddat yozilsa, prognoz shu yerda chiqadi",
 			"currentMonth": "Joriy oy",
-			"overdueBucket": "Muddati oʻtgan majburiyatlar",
+			"overdueBucket": "Muddati oʻtgan",
 			"noDate": "Sanasiz",
-			"later": "Keyingi davrlarda",
-			"byStudio": "Studiyalar kesimida",
+			"later": "Keyinroq",
+			"byStudio": "Studiyalar boʻyicha",
 			"paid12m": "12 oyda toʻlangan",
-			"remaining": "Qolgan majburiyat",
+			"remaining": "Qoldi",
 			"currency": "Valyuta",
 			"overpaid": "Rejadan ortiq toʻlangan",
 			"overpaidBy": "Ortiqcha: {amount}",
-			"budgetMismatch": "Bosqichlar summasi byudjetga mos emas",
+			"budgetMismatch": "Summalar mos kelmagan",
 			"budget": "Byudjet",
 			"stagesTotal": "Bosqichlar summasi",
 			"difference": "Farq",
-			"missingAmounts": "Summasi kiritilmagan bosqichlar",
+			"missingAmounts": "Summasi yozilmagan",
 			"missingOf": "{total} ta bosqichdan {missing} tasida summa yoʻq",
-			"noAnomalies": "Hammasi joyida — nomuvofiqlik topilmadi",
+			"noAnomalies": "Hammasi joyida",
 			"empty": "Maʼlumot yoʻq",
 			"export": "Excel",
 			"compactThousand": "{n} ming",
@@ -2257,7 +2371,11 @@
 				"m10": "okt",
 				"m11": "noy",
 				"m12": "dek"
-			}
+			},
+			"dateUnknown": "sanasi yoʻq",
+			"forecastEmpty": "Hali prognoz yoʻq",
+			"acceptedNone": "Toʻlanmagan qarz yoʻq",
+			"upcomingNone": "Tez orada toʻlanadigan bosqich yoʻq"
 		},
 		"staffDirectory": {
 			"members": "{count} xodim",
@@ -2269,16 +2387,15 @@
 			"skills": "Koʻnikmalar",
 			"bio": "Oʻzim haqimda",
 			"myCardTitle": "Mening kontakt kartam",
-			"myCardHint": "Bu maʼlumotlar hamkasblaringizga tashkiliy tuzilma sahifasida koʻrinadi",
+			"myCardHint": "Bu maʼlumotlar Xodimlar boʻlimidagi sahifangizda koʻrinadi",
 			"showMobile": "Mobil raqamimni hamkasblarga koʻrsatish",
 			"showMobileHint": "Belgilanmasa, mobil raqamingizni faqat HR va rahbariyat koʻradi",
-			"addSkill": "Koʻnikma qoʻshing va Enter bosing",
+			"addSkill": "Koʻnikma qoʻshing",
 			"skillsLimit": "Koʻpi bilan {max} ta koʻnikma",
-			"removeSkill": "{skill} — olib tashlash",
+			"removeSkill": "Olib tashlash: {skill}",
 			"saved": "Kontakt karta saqlandi",
 			"invalidTelegram": "Telegram foydalanuvchi nomi notoʻgʻri",
-			"invalidPhone": "Telefon raqami notoʻgʻri",
-			"telegramPlaceholder": "username"
+			"invalidPhone": "Telefon raqami notoʻgʻri"
 		},
 		"taskControl": {
 			"tabLabel": "Ijro nazorati",
@@ -2313,7 +2430,7 @@
 			"overdue": "muddati oʻtgan",
 			"nudge": "Eslatish",
 			"nudgeTitle": "Ijrochilarga eslatma yuborish",
-			"nudgeDescription": "Javob bermagan ijrochilarni tanlang — ularga bildirishnoma boradi.",
+			"nudgeDescription": "Javob bermagan ijrochilarni tanlang — ularga bildirishnoma boradi",
 			"nudgeMessage": "Xabar (ixtiyoriy)",
 			"nudgePlaceholder": "Topshiriq boʻyicha javobingiz kutilmoqda",
 			"nudgeSend": "Yuborish ({count})",
@@ -2435,28 +2552,28 @@
 			"digestTitle": "Ertalabki xulosa"
 		},
 		"weeklyBrief": {
-			"tabWeekly": "Haftalik brifing",
-			"tabSlippage": "Muddat surilishi",
-			"title": "Haftalik rahbar brifingi",
+			"tabWeekly": "Haftalik",
+			"tabSlippage": "Muddatlar",
+			"title": "Haftalik hisobot",
 			"week": "Hafta",
 			"prevWeek": "Oldingi hafta",
 			"nextWeek": "Keyingi hafta",
 			"estimate": "Taxminiy",
-			"estimateHint": "Bu hafta uchun snapshot yoʻq — koʻrsatkichlar hozirgi holat boʻyicha hisoblandi",
+			"estimateHint": "Raqamlar hozirgi holat boʻyicha hisoblandi",
 			"kpi": {
 				"activeProjects": "Faol loyihalar",
-				"overdueStages": "Muddati oʻtgan bosqichlar",
-				"dueSoonStages": "7 kunda tugaydigan bosqichlar",
+				"overdueStages": "Muddati oʻtgan",
+				"dueSoonStages": "7 kunda tugaydi",
 				"overdueTasks": "Kechikkan topshiriqlar",
-				"reviewQueue": "Koʻrib chiqishni kutmoqda",
+				"reviewQueue": "Tekshiruvda",
 				"pendingRequests": "Studiya soʻrovlari",
-				"paidUzs": "Toʻlangan (UZS)",
+				"paidUzs": "Toʻlangan",
 				"stagesCompleted": "Yakunlangan bosqichlar",
 				"tasksCreated": "Yaratilgan topshiriqlar",
 				"tasksCompleted": "Bajarilgan topshiriqlar",
 				"newProjects": "Yangi loyihalar"
 			},
-			"vsPrev": "oʻtgan haftaga nisbatan",
+			"vsPrev": "oʻtgan haftadan",
 			"trend": "12 haftalik dinamika",
 			"compactMillion": "{n} mln",
 			"compactBillion": "{n} mlrd",
@@ -2475,9 +2592,9 @@
 			"attention": "Eʼtibor talab qiladi",
 			"attentionEmpty": "Hozircha eʼtibor talab qiladigan holat yoʻq",
 			"silentProjects": "14 kundan beri harakatsiz loyihalar",
-			"waitingReview": "5 kundan ortiq koʻrib chiqilmagan topshirishlar",
-			"overrunning": "Meʼyoriy muddatdan oshgan bosqichlar",
-			"overrunDetail": "{actual} kun (meʼyor {norm})",
+			"waitingReview": "5 kundan ortiq tekshirilmagan",
+			"overrunning": "Rejadan uzoq davom etmoqda",
+			"overrunDetail": "{actual} kun, rejada {norm}",
 			"lastActivity": "Oxirgi faollik: {date}",
 			"noActivity": "Faollik qayd etilmagan",
 			"days": "{count} kun",
@@ -2497,12 +2614,12 @@
 			"markdownHint": "Markdown qoʻllab-quvvatlanadi: **qalin**, roʻyxatlar, jadvallar",
 			"errors": {
 				"forbidden": "Bu amal uchun ruxsat yoʻq",
-				"weekNotFinished": "Hafta hali tugamagan — xulosani hafta yakunlangach yozing"
+				"weekNotFinished": "Hafta hali tugamagan. Xulosani hafta oxirida yozing"
 			},
-			"tabMinistry": "Ministrlik hisoboti",
-			"tabStandup": "Kunlik hisobot",
+			"tabMinistry": "Ministrlik",
+			"tabStandup": "Kunlik",
 			"pdf": {
-				"reportTitle": "Haftalik rahbar brifingi",
+				"reportTitle": "Haftalik hisobot",
 				"metrics": "Koʻrsatkichlar",
 				"thisWeek": "Bu hafta",
 				"attention": "Eʼtibor talab qiladi",
@@ -2526,9 +2643,9 @@
 				"completedOn": "Bajarilgan: {date}",
 				"deadline": "Muddat: {date}",
 				"lateDays": "{count} kun kechikdi",
-				"truncated": "Dastlabki {count} tasi koʻrsatildi.",
-				"empty": "Bu yerda topshiriqlar yoʻq.",
-				"loadError": "Roʻyxatni yuklab boʻlmadi.",
+				"truncated": "Dastlabki {count} tasi koʻrsatildi",
+				"empty": "Bu yerda topshiriqlar yoʻq",
+				"loadError": "Roʻyxatni yuklab boʻlmadi",
 				"retry": "Qayta urinish"
 			}
 		},
@@ -2539,32 +2656,34 @@
 			"thisYear": "Shu yil",
 			"lastYear": "Oʻtgan yil",
 			"yearLabel": "{year}-yil",
-			"producedTotal": "Ishlab chiqarilgan (jami)",
+			"producedTotal": "Ishlab chiqarilgan",
 			"inProduction": "Ishlab chiqarishda",
-			"onTimePercent": "Muddatida topshirish",
-			"budgetPaid": "Toʻlangan byudjet",
+			"onTimePercent": "Oʻz vaqtida",
+			"budgetPaid": "Toʻlangan",
 			"budgetPaidCurrency": "Toʻlangan ({currency})",
-			"producedTitle": "Tur boʻyicha ishlab chiqarish",
-			"producedHint": "Davr ichida yakunlangan loyihalar, ishlab chiqarish turi boʻyicha.",
-			"empty": "Bu davrda yakunlangan loyiha yoʻq.",
+			"producedTitle": "Turlari boʻyicha",
+			"producedHint": "Davr ichida yakunlangan loyihalar, ishlab chiqarish turi boʻyicha",
+			"empty": "Bu davrda yakunlangan loyiha yoʻq",
 			"typeHeader": "Ishlab chiqarish turi",
 			"countHeader": "Soni",
 			"totalRow": "Jami",
 			"budgetTitle": "Byudjet",
-			"budgetHint": "Davrda yakunlangan loyihalar boʻyicha reja, toʻlangan va qoldiq summalar (valyuta kesimida).",
-			"budgetEmpty": "Bu davr uchun byudjet maʼlumotlari yoʻq.",
+			"budgetHint": "Davrda yakunlangan loyihalar boʻyicha reja, toʻlangan va qoldiq summalar (valyuta kesimida)",
+			"budgetEmpty": "Bu davr uchun byudjet maʼlumotlari yoʻq",
 			"currencyHeader": "Valyuta",
-			"plannedHeader": "Rejadagi byudjet",
+			"plannedHeader": "Reja",
 			"paidHeader": "Toʻlangan",
 			"remainingHeader": "Qoldiq",
 			"studiosEngaged": "Jalb qilingan studiyalar: {count}",
 			"disciplineOnTime": "Muddatida topshirish",
 			"disciplineLate": "Kechikib yakunlangan",
 			"disciplineCompleted": "Yakunlangan bosqichlar",
-			"export": "Excelga yuklab olish"
+			"export": "Excel",
+			"disciplineTitle": "Muddatlar",
+			"studiosEngagedLabel": "Jalb qilingan studiyalar"
 		},
 		"standupTeam": {
-			"title": "Jamoaning kunlik hisobotlari",
+			"title": "Kunlik hisobotlar",
 			"submittedCount": "{done}/{total} topshirdi",
 			"empty": "Bugun hali hech kim hisobot topshirmagan",
 			"doneYesterday": "Kecha",
@@ -2575,7 +2694,7 @@
 	},
 	"errorPage": {
 		"notFoundTitle": "Sahifa topilmadi",
-		"notFoundDesc": "Siz qidirgan sahifa mavjud emas yoki koʻchirilgan.",
+		"notFoundDesc": "Siz qidirgan sahifa mavjud emas yoki koʻchirilgan",
 		"errorTitle": "Nimadir xato ketdi",
 		"errorDesc": "Kutilmagan xatolik yuz berdi. Qayta urinib koʻring.",
 		"retry": "Qayta urinish",
@@ -2591,8 +2710,8 @@
 		"zoomOut": "Kichiklashtirish",
 		"fitWidth": "Ekran kengligiga",
 		"errors": {
-			"forbidden": "Bu faylni koʻrishga ruxsatingiz yoʻq.",
-			"not_found": "Fayl topilmadi yoki oʻchirilgan.",
+			"forbidden": "Bu faylni koʻrishga ruxsatingiz yoʻq",
+			"not_found": "Fayl topilmadi yoki oʻchirilgan",
 			"failed": "Faylni ochib boʻlmadi. Uni yuklab olib koʻring."
 		}
 	},
@@ -2620,5 +2739,9 @@
 			"file_empty": "Fayl boʻsh",
 			"failed": "Oʻgirib boʻlmadi. Qayta urinib koʻring."
 		}
+	},
+	"maintenance": {
+		"title": "Texnik ishlar ketyapti",
+		"text": "Biroz kuting, tizim tez orada ochiladi"
 	}
 }

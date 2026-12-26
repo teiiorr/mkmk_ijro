@@ -18,13 +18,12 @@ import {
   normalizeMetrics,
   parseWeekParam,
   recentWeekStarts,
-  sparklinePath,
   tashkentIsoWeekday,
   weekOptionLabel,
 } from "./reports/weekly-brief-core";
 /**
  * Smoke test for the PURE job cores that scripts/worker.ts drives through its
- * daily jobs (task-reminders, normative-ack, weekly-snapshot). The worker boots
+ * daily jobs (task-reminders, weekly-snapshot). The worker boots
  * its own DB pool, which we never touch here;
  * this file only asserts that the no-DB logic each job relies on survives the
  * degenerate inputs a real run hits — an empty pass, zero counts, missing dates,
@@ -51,7 +50,7 @@ describe("task-reminders core survives an empty/edge pass", () => {
 
   it("builds notification title/link without throwing on empty-ish input", () => {
     expect(taskNotificationTitle(null, " ")).toBe("");
-    expect(taskLinkFor(null, "")).toBe("/tasks/");
+    expect(taskLinkFor(null, "")).toBe("/contractors/tasks/");
     const long = taskNotificationTitle(undefined, "x".repeat(500));
     expect(Array.from(long).length).toBeLessThanOrEqual(255);
     expect(tashkentDateString(new Date(0))).toBe("1970-01-01");
@@ -66,10 +65,8 @@ describe("weekly-snapshot core survives an empty/edge pass", () => {
     expect(isEstimatedMetrics(null)).toBe(false);
   });
 
-  it("returns null deltas/sparklines when there is nothing to compare", () => {
+  it("returns null deltas when there is nothing to compare", () => {
     expect(metricDelta(5, null, "down")).toBeNull();
-    expect(sparklinePath([], 100, 28)).toBeNull();
-    expect(sparklinePath([7], 100, 28)).toBeNull();
     expect(recentWeekStarts("2026-09-28", 0)).toEqual([]);
     expect(compactAmount(0)).toEqual({ n: "0", unit: null });
   });

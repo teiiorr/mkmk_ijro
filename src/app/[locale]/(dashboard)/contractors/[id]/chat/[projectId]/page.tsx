@@ -4,6 +4,7 @@ import { auth } from "@/lib/auth";
 import { getProject, getProjectChannels } from "@/server/queries/projects";
 import { isCompanyStudioOfProject } from "@/server/queries/studio";
 import { ConversationScreen } from "@/components/projects/conversation-screen";
+import { shortName } from "@/lib/names";
 import { canViewContractorChats, isContractorManager, canModerateContractorChats } from "@/lib/permissions/contractors";
 
 export default async function StudioConversationPage({ params }: { params: Promise<{ id: string; projectId: string }> }) {
@@ -27,10 +28,7 @@ export default async function StudioConversationPage({ params }: { params: Promi
   ];
   const maxBytes = Number(process.env.MAX_UPLOAD_BYTES ?? 104857600);
 
-  const members = [
-    ...data.curators.map((c) => ({ id: c.id, name: c.fullName, role: t("conversation.curator"), avatarUrl: c.avatarUrl })),
-    ...(data.company ? [{ id: "studio", name: data.company.name, role: t("conversation.studio"), avatarUrl: data.company.logoUrl ?? null }] : []),
-  ];
+  const members = [...data.curators.map((c) => shortName(c.fullName)), ...(data.company ? [data.company.name] : [])];
 
   return (
     <ConversationScreen

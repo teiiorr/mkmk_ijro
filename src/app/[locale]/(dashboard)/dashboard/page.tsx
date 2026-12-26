@@ -6,113 +6,72 @@ import { users, departments } from "@/lib/db/schema";
 import { eq } from "drizzle-orm";
 import { localizeName } from "@/lib/names";
 import { isOwner } from "@/lib/permissions/owner";
-import { canSeeEmployees } from "@/lib/permissions/employees";
+import { canSeeMoney } from "@/lib/permissions/money";
 import { UserAvatar } from "@/components/ui/user-avatar";
-import { HrWidgets } from "@/components/dashboards/hr-widgets";
-import { ManagerWidgets } from "@/components/dashboards/manager-widgets";
-import { TeamWorkloadWidget } from "@/components/dashboards/team-workload";
-import { StandupWidget } from "@/components/dashboards/standup-widget";
-import { PaymentsDueWidget } from "@/components/dashboards/payments-due";
 import { EscalationsWidget } from "@/components/dashboards/escalations";
-import { SpecialistWidgets } from "@/components/dashboards/specialist-widgets";
+import { PaymentsDueWidget } from "@/components/dashboards/payments-due";
+import { PaymentsSummary } from "@/components/dashboards/payments-summary";
 import { ProjectStatusBoard } from "@/components/dashboards/project-status-board";
-import { PinnedAnnouncementsBanner } from "@/components/staff/announcements/pinned-banner";
-import { TodayStrip } from "@/components/staff/my-work/today-strip";
-import { AckWidget } from "@/components/staff/normative-ack/ack-widget";
+import { ProjectsOverview } from "@/components/dashboards/projects-overview";
+import { StandupWidget } from "@/components/dashboards/standup-widget";
+import { Line } from "@/components/ui-biib/Line";
 
-function SectionSkeleton() {
-  return <div className="h-40 rounded-[var(--radius-card)] bg-[var(--surface-2)] animate-pulse" />;
-}
+const MANAGERS = ["direktor", "orinbosar", "koordinator", "bolim_boshligi"];
 
+/** Bosh sahifa: loyihalar holati, kunlik hisobot va (huquqi borlarga) toʻlovlar. */
 export default async function DashboardPage() {
   const session = await auth();
-  const t = await getTranslations();
-  const locale = await getLocale();
+  const [t, locale] = await Promise.all([getTranslations(), getLocale()]);
   const user = session!.user;
-  const isManager = ["direktor", "orinbosar", "koordinator", "bolim_boshligi"].includes(user.position);
-  // HR vidjetlari Xodimlar bölimiga olib boradi: faqat unga kirişi bor HR uçun.
-  const isHr = user.position === "hr" && canSeeEmployees(user);
-
   const owner = isOwner(user.email);
-  const [meRow] = await db
-    .select({ positionTitle: users.positionTitle, deptName: departments.name, avatarUrl: users.avatarUrl })
-    .from(users)
-    .leftJoin(departments, eq(departments.id, users.departmentId))
-    .where(eq(users.id, user.id))
-    .limit(1);
+
+  const [[meRow], seesMoney] = await Promise.all([
+    db
+      .select({ positionTitle: users.positionTitle, deptName: departments.name, avatarUrl: users.avatarUrl })
+      .from(users)
+      .leftJoin(departments, eq(departments.id, users.departmentId))
+      .where(eq(users.id, user.id))
+      .limit(1),
+    canSeeMoney(user),
+  ]);
   const fullName = localizeName(user.fullName, locale);
-  // "Ism Familiya, Boʻlim, Lavozim" — bitta qatorda, bir xil shrift (Manrope).
-  const roleText = owner ? t("dashboard.ownerRole") : (meRow?.positionTitle ?? t(`positions.${user.position}` as "positions.direktor"));
+  const roleText = owner
+    ? t("dashboard.ownerRole")
+    : (meRow?.positionTitle ?? t(`positions.${user.position}` as "positions.direktor"));
   const subline = [meRow?.deptName, roleText].filter(Boolean).join(", ");
+  // Rahbarlar va moliya boʻlimi jami summalarni koʻradi; toʻlovlar reestriga havola faqat pul huquqi borlarga.
   const showPayments =
-    user.position === "direktor" ||
-    user.position === "bolim_boshligi" ||
-    /moliya/i.test(meRow?.deptName ?? "");
+    seesMoney || user.position === "direktor" || user.position === "bolim_boshligi" || /moliya/i.test(meRow?.deptName ?? "");
 
   return (
     <div className="flex flex-col gap-8 lg:gap-12">
-      {/* Profil: dumaloq foto + ism + "boʻlim, lavozim" — bitta qatorda, Manrope */}
       <header className="flex min-w-0 items-center gap-3">
         <UserAvatar name={fullName} avatarUrl={meRow?.avatarUrl} size="md" />
-        {/* Telefonda ism va "boʻlim, lavozim" ikki qatorda: bitta qatorda lavozim kesilib qolardi. */}
-        <h1 className="min-w-0 font-[family-name:var(--font-ui)] text-base font-bold tracking-tight text-[var(--ink)] sm:truncate sm:text-lg">
-          <span className="block truncate sm:inline">{fullName}</span>
-          {subline && (
-            <span className="block truncate text-sm font-medium text-[var(--ink-2)] sm:inline sm:text-[length:inherit]">
-              <span className="max-sm:hidden">, </span>
-              {subline}
-            </span>
-          )}
-        </h1>
+        <div className="min-w-0">
+          <Line still as="h1" className="t-h2">{fullName}</Line>
+          {subline && <Line className="text-[var(--ink-2)]">{subline}</Line>}
+        </div>
       </header>
 
-      {/* Joriy holat — eng yuqorida (foydalanuvchi soʻrovi) */}
-      <Suspense fallback={<SectionSkeleton />}>
-        <ProjectStatusBoard />
-      </Suspense>
+      {/* Asosiy blok birinchi boʻyoqdayoq joyida turadi: keyin kelib, sahifani pastga surmaydi. */}
+      <ProjectStatusBoard />
 
-      <Suspense fallback={null}>
-        <PinnedAnnouncementsBanner userId={user.id} position={user.position} departmentId={user.departmentId} />
-      </Suspense>
-
-      {/* Bugun — "hozir nima qilaman": bitta ajratuvchi-qatorli roʻyxat */}
-      <Suspense fallback={<SectionSkeleton />}>
-        <TodayStrip userId={user.id} locale={locale} />
-      </Suspense>
-
-      <Suspense fallback={null}>
-        <AckWidget userId={user.id} />
-      </Suspense>
-
-      {/* Kunlik hisobot (standup) — har bir ichki xodim bugungi hisobotini toʻldiradi */}
-      <Suspense fallback={<SectionSkeleton />}>
-        <StandupWidget userId={user.id} />
-      </Suspense>
-
-      {isManager && (
-        <Suspense fallback={<SectionSkeleton />}>
+      {MANAGERS.includes(user.position) && (
+        <Suspense fallback={null}>
           <EscalationsWidget />
         </Suspense>
       )}
 
-      <Suspense fallback={<SectionSkeleton />}>
-        <ManagerWidgets showPayments={showPayments} />
-      </Suspense>
+      <ProjectsOverview />
 
-      {isManager && (
-        <Suspense fallback={<SectionSkeleton />}>
-          <TeamWorkloadWidget />
-        </Suspense>
-      )}
+      <StandupWidget userId={user.id} />
 
       {showPayments && (
-        <Suspense fallback={<SectionSkeleton />}>
-          <PaymentsDueWidget />
+        <Suspense fallback={null}>
+          <PaymentsSummary registerLink={seesMoney} />
+          <PaymentsDueWidget registerLink={seesMoney} />
         </Suspense>
       )}
-
-      {isHr && <Suspense fallback={<SectionSkeleton />}><HrWidgets /></Suspense>}
-      {!isManager && !isHr && <Suspense fallback={<SectionSkeleton />}><SpecialistWidgets userId={user.id} /></Suspense>}
     </div>
   );
 }

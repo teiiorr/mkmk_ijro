@@ -1,10 +1,10 @@
 import "server-only";
-import { and, eq, gte, isNotNull, lte, ne, sql } from "drizzle-orm";
-import { getTranslations } from "next-intl/server";
+import { and, asc, eq, gte, isNotNull, lte, ne, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
-import { councilMeetings, projects, projectStages } from "@/lib/db/schema";
+import { projects, projectStages } from "@/lib/db/schema";
+import { LIVE_PROJECT } from "@/server/queries/dashboards";
 
-/** Kalendardagi topşiriq: holat rangi va fishka yorlığı uçun kerakli hamma narsa. */
+/** Kalendardagi studiya topşiriği: holat rangi uçun kerakli hamma narsa. */
 export type CalendarTask = {
   id: string;
   title: string;
@@ -13,121 +13,78 @@ export type CalendarTask = {
   /** Toshkent kuni, "YYYY-MM-DD". */
   date: string;
   seen: boolean;
-  fishka: { s: string; n: number }[] | null;
   projectName: string | null;
-  mainName: string | null;
-  assigneeCount: number;
 };
 
-/** Topşiriq bölmagan belgilar: bosqiç muddati va kengaş majlisi. */
-export type CalendarMarker = { date: string; type: "stage" | "meeting"; title: string; subtitle: string | null; href: string };
-
-const FISHKA = sql`(select json_agg(json_build_object('s', r.series, 'n', r.number) order by r.series, r.number)
-  from task_resolutions r where r.task_id = t.id and r.attachment_id is not null)`;
-// Asosiy ijroçi (yöq bölsa istalgan ijroçi) topşiriqni oçganmi.
-const MAIN_SEEN = sql`exists (select 1 from task_assignees ta where ta.task_id = t.id and ta.viewed_at is not null
-  and ta.user_id = coalesce(t.assigned_to_user_id, ta.user_id))`;
-const DAY = sql`to_char(t.deadline at time zone 'Asia/Tashkent', 'YYYY-MM-DD')`;
-const IN_RANGE = (from: string, to: string) =>
-  sql`t.deadline is not null and (t.deadline at time zone 'Asia/Tashkent')::date between ${from}::date and ${to}::date`;
-
-type Row = Omit<CalendarTask, "deadline"> & { deadline: string | Date };
-const normalize = (rows: Row[]): CalendarTask[] =>
-  rows.map((r) => ({ ...r, deadline: new Date(r.deadline).toISOString(), assigneeCount: Number(r.assigneeCount) || 0 }));
+/** Loyiha topşiriladigan kun yoki bosqiç muddati. */
+export type CalendarMarker = { key: string; date: string; type: "project" | "stage"; title: string; subtitle: string | null; href: string };
 
 /**
- * Xodimning umumiy kalendari: faqat öziga tegişli topşiriqlar (bergan yoki ijroçi) va
- * barça bosqiç muddatlari, majlislar. Begona topşiriq nomlari körinmaydi.
- * "Koʻrildi": ijroçi bölsa öz körgani, bergan bölsa asosiy ijroçiniki.
+ * Umumiy kalendar: loyihalar va bosqiçlarning tugamagan muddatlari (hamma xodim köradi) hamda
+ * xodimning özi studiyalarga bergan topşiriqlar.
  */
 export async function getCalendarEvents(
   fromISO: string,
   toISO: string,
   viewerId: string,
 ): Promise<{ tasks: CalendarTask[]; markers: CalendarMarker[] }> {
-  const taskRows = (await db.execute(sql`
-    select t.id, t.title, t.status, t.deadline, ${DAY} as date,
-      case when me.user_id is not null then me.viewed_at is not null else ${MAIN_SEEN} end as seen,
-      ${FISHKA} as fishka,
-      p.name as "projectName",
-      u.full_name as "mainName",
-      (select count(*)::int from task_assignees x where x.task_id = t.id) as "assigneeCount"
-    from tasks t
-    left join projects p on p.id = t.project_id
-    left join users u on u.id = t.assigned_to_user_id
-    left join task_assignees me on me.task_id = t.id and me.user_id = ${viewerId}
-    where ${IN_RANGE(fromISO, toISO)} and (t.created_by_user_id = ${viewerId} or me.user_id is not null)
-    order by t.deadline, t.created_at
-  `)) as unknown as Row[];
+  const [taskRows, projectRows, stageRows] = await Promise.all([
+    db.execute(sql`
+      select t.id, t.title, t.status, t.deadline,
+        to_char(t.deadline at time zone 'Asia/Tashkent', 'YYYY-MM-DD') as date,
+        exists (select 1 from task_assignees ta where ta.task_id = t.id and ta.viewed_at is not null) as seen,
+        p.name as "projectName"
+      from tasks t
+      left join projects p on p.id = t.project_id
+      where t.created_by_user_id = ${viewerId}
+        and (t.deadline at time zone 'Asia/Tashkent')::date between ${fromISO}::date and ${toISO}::date
+      order by t.deadline, t.created_at
+    `) as unknown as Promise<(Omit<CalendarTask, "deadline"> & { deadline: string | Date })[]>,
+    db
+      .select({ id: projects.id, name: projects.name, date: sql<string>`to_char(${projects.deadline}, 'YYYY-MM-DD')` })
+      .from(projects)
+      .where(
+        and(LIVE_PROJECT, ne(projects.status, "completed"), isNotNull(projects.deadline), gte(projects.deadline, fromISO), lte(projects.deadline, toISO)),
+      )
+      .orderBy(asc(projects.name)),
+    db
+      .select({
+        stageId: projectStages.id,
+        projectId: projectStages.projectId,
+        name: projectStages.name,
+        projectName: projects.name,
+        date: sql<string>`to_char(${projectStages.plannedDeadline}, 'YYYY-MM-DD')`,
+      })
+      .from(projectStages)
+      .innerJoin(projects, eq(projects.id, projectStages.projectId))
+      .where(
+        and(
+          LIVE_PROJECT,
+          isNotNull(projectStages.plannedDeadline),
+          gte(projectStages.plannedDeadline, fromISO),
+          lte(projectStages.plannedDeadline, toISO),
+          ne(projectStages.status, "completed"),
+        ),
+      )
+      .orderBy(asc(projects.name)),
+  ]);
 
-  const stageRows = await db
-    .select({
-      stageId: projectStages.id,
-      projectId: projectStages.projectId,
-      name: projectStages.name,
-      projectName: projects.name,
-      date: sql<string>`to_char(${projectStages.plannedDeadline}, 'YYYY-MM-DD')`,
-    })
-    .from(projectStages)
-    .innerJoin(projects, eq(projects.id, projectStages.projectId))
-    .where(
-      and(
-        isNotNull(projectStages.plannedDeadline),
-        gte(projectStages.plannedDeadline, fromISO),
-        lte(projectStages.plannedDeadline, toISO),
-        ne(projectStages.status, "completed"),
-      ),
-    );
+  // Oxirgi bosqiç muddati odatda loyiha muddati bilan bir kunda: bitta film bir kunda ikki marta çiqmasin.
+  const projectDays = new Set(projectRows.map((r) => `${r.id} ${r.date}`));
 
-  const meetingRows = await db
-    .select({
-      kind: councilMeetings.kind,
-      title: councilMeetings.title,
-      date: sql<string>`to_char(${councilMeetings.scheduledAt} AT TIME ZONE 'Asia/Tashkent', 'YYYY-MM-DD')`,
-    })
-    .from(councilMeetings)
-    .where(sql`(${councilMeetings.scheduledAt} AT TIME ZONE 'Asia/Tashkent')::date BETWEEN ${fromISO}::date AND ${toISO}::date`);
-
-  const t = await getTranslations();
-  const kindLabel = (kind: string) =>
-    kind === "ekspert" ? t("nav.ekspertKengash") : kind === "smeta" ? t("nav.smetaKengash") : kind;
-  const markers: CalendarMarker[] = [
-    // Avval loyiha (sarlavha), söng qaysi bosqiç (ikkinçi qator).
-    ...stageRows.map((r) => ({
-      date: r.date,
-      type: "stage" as const,
-      title: r.projectName,
-      subtitle: r.name,
-      href: `/projects/${r.projectId}/stages/${r.stageId}`,
-    })),
-    ...meetingRows.map((r) => ({
-      date: r.date,
-      type: "meeting" as const,
-      title: r.title ?? kindLabel(r.kind),
-      subtitle: null,
-      href: `/kengashlar/${r.kind}`,
-    })),
-  ];
-  return { tasks: normalize(taskRows), markers };
-}
-
-/**
- * Ijro kalendari (topşiriq nazoratçisi): muddati şu oraliqqa tuşgan topşiriqlar holati bilan.
- * `createdBy` berilsa, faqat öşa xodim bergan topşiriqlar.
- */
-export async function getControlCalendarTasks(fromISO: string, toISO: string, createdBy: string | null): Promise<CalendarTask[]> {
-  const rows = (await db.execute(sql`
-    select t.id, t.title, t.status, t.deadline, ${DAY} as date,
-      ${MAIN_SEEN} as seen,
-      ${FISHKA} as fishka,
-      p.name as "projectName",
-      u.full_name as "mainName",
-      (select count(*)::int from task_assignees x where x.task_id = t.id) as "assigneeCount"
-    from tasks t
-    left join projects p on p.id = t.project_id
-    left join users u on u.id = t.assigned_to_user_id
-    where ${IN_RANGE(fromISO, toISO)} ${createdBy ? sql`and t.created_by_user_id = ${createdBy}` : sql``}
-    order by t.deadline, t.created_at
-  `)) as unknown as Row[];
-  return normalize(rows);
+  return {
+    tasks: taskRows.map((r) => ({ ...r, deadline: new Date(r.deadline).toISOString() })),
+    markers: [
+      ...projectRows.map((r) => ({ key: `p-${r.id}`, date: r.date, type: "project" as const, title: r.name, subtitle: null, href: `/projects/${r.id}` })),
+      // Avval loyiha (sarlavha), söng qaysi bosqiç (ikkinçi qator).
+      ...stageRows.filter((r) => !projectDays.has(`${r.projectId} ${r.date}`)).map((r) => ({
+        key: `s-${r.stageId}`,
+        date: r.date,
+        type: "stage" as const,
+        title: r.projectName,
+        subtitle: r.name,
+        href: `/projects/${r.projectId}/stages/${r.stageId}`,
+      })),
+    ],
+  };
 }

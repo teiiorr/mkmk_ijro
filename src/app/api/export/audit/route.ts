@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
-import { listAudit } from "@/server/queries/audit";
+import { isAuditView, listAudit } from "@/server/queries/audit";
 import { isOwner } from "@/lib/permissions/owner";
 
 export const runtime = "nodejs";
@@ -14,6 +14,7 @@ export async function GET(req: NextRequest) {
   if (!isOwner(session.user.email)) return new NextResponse("forbidden", { status: 403 });
 
   const sp = req.nextUrl.searchParams;
+  const view = sp.get("view");
   // Owner/menejerlar töliq logni oladi; eksport sahifadagi 500 lik çeklov bilan çeklanmaydi.
   const rows = await listAudit(
     {
@@ -23,7 +24,7 @@ export async function GET(req: NextRequest) {
       from: sp.get("from"),
       to: sp.get("to"),
       search: sp.get("q"),
-      scope: "all",
+      view: isAuditView(view) ? view : null,
     },
     100000
   );

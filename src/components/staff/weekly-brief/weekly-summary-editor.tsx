@@ -3,7 +3,8 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
-import { IconDeviceFloppy as DeviceFloppy } from "@tabler/icons-react";
+import { IconDeviceFloppy, IconPencilOff } from "@tabler/icons-react";
+import { EmptyState } from "@/components/empty-state";
 import { Section } from "@/components/ui-biib/Section";
 import { Card } from "@/components/ui-biib/Card";
 import { Button } from "@/components/ui-biib/Button";
@@ -13,6 +14,7 @@ import { formatDateTime } from "@/lib/dates";
 import { localizeName } from "@/lib/names";
 import { SUMMARY_MAX_LENGTH } from "@/lib/reports/weekly-brief-core";
 import { saveWeeklySummary } from "@/server/actions/weekly-brief";
+import { Line } from "@/components/ui-biib/Line";
 
 /**
  * "Hafta xulosasi": direktor / oʻrinbosar / egasi uchun matn maydoni (Markdown), qolganlar
@@ -74,21 +76,13 @@ export function WeeklySummaryEditor({
               onChange={(e) => setValue(e.target.value)}
               placeholder={t("summaryPlaceholder")}
               maxLength={SUMMARY_MAX_LENGTH}
-              rows={6}
+              rows={5}
               disabled={pending}
               aria-label={t("summary")}
             />
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-              <p className="min-w-0 break-words t-small text-[var(--ink-3)]">{meta ?? t("markdownHint")}</p>
-              <Button
-                variant="primary"
-                size="40"
-                icon={DeviceFloppy}
-                onClick={onSave}
-                loading={pending}
-                disabled={pending || !dirty}
-                className="max-sm:w-full"
-              >
+            <div className="flex items-center justify-end gap-3">
+              {meta && <Line className="mr-auto t-small text-[var(--ink-3)]">{meta}</Line>}
+              <Button icon={IconDeviceFloppy} onClick={onSave} loading={pending} disabled={!dirty}>
                 {tc("save")}
               </Button>
             </div>
@@ -98,10 +92,10 @@ export function WeeklySummaryEditor({
             <div className="min-w-0 break-words">
               <DocMarkdown>{note}</DocMarkdown>
             </div>
-            {meta && <p className="break-words t-small text-[var(--ink-3)]">{meta}</p>}
+            {meta && <Line as="p" className="t-small text-[var(--ink-3)]">{meta}</Line>}
           </div>
         ) : (
-          <p className="py-4 text-center t-small text-[var(--ink-3)]">{t("noSummary")}</p>
+          <EmptyState compact icon={IconPencilOff} title={t("noSummary")} />
         )}
       </Card>
     </Section>

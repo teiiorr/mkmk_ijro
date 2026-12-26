@@ -63,42 +63,7 @@ export async function getSystemStats() {
   };
 }
 
-// ---------- 2. Sönggi özgarişlar (kim nimani qöşdi / öçirdi / özgartirdi) ----------
-// Amallar "entity.verb" YOKI "entity.noun_verb" körinişida — demak ma'noli fe'l
-// "." yoki "_" böyiça ajratilganda ENG OXIRGI bölak böladi (masalan, stage.payment_added → "added").
-const ADD_VERBS = new Set(["created", "added", "uploaded", "invited", "submitted", "assigned", "set"]);
-const DEL_VERBS = new Set(["deleted", "removed", "archived", "unassigned"]);
-
-/** Amal satrini özgarişlar lentasi uçun add / delete / update turlariga ajratadi. */
-export function changeKind(action: string): "add" | "delete" | "update" {
-  const verb = action.split(/[._]/).pop() ?? "";
-  if (ADD_VERBS.has(verb)) return "add";
-  if (DEL_VERBS.has(verb)) return "delete";
-  return "update";
-}
-
-export async function getRecentChanges(limit = 40) {
-  // Oxirgi fe'lni "." / "_" ajratgiçidan qat'i nazar moslaymiz — şunda qöşma
-  // amallar (payment_added, document_removed, poster_set, …) ham qamrab olinadi.
-  const rows = await db
-    .select({
-      id: activityLog.id,
-      action: activityLog.action,
-      entityType: activityLog.entityType,
-      entityId: activityLog.entityId,
-      createdAt: activityLog.createdAt,
-      userName: users.fullName,
-      userAvatarUrl: users.avatarUrl,
-    })
-    .from(activityLog)
-    .leftJoin(users, eq(users.id, activityLog.userId))
-    .where(sql`${activityLog.action} ~ '(created|added|uploaded|invited|submitted|assigned|set|deleted|removed|archived|unassigned|updated|changed|reordered|recategorized|completed)$'`)
-    .orderBy(desc(activityLog.createdAt))
-    .limit(limit);
-  return rows;
-}
-
-// ---------- 3. Dasturçi vositalari / tizim ma'lumoti ----------
+// ---------- 2. Dasturçi vositalari / tizim ma'lumoti ----------
 const SAFE_ENV = [
   "NODE_ENV", "APP_NAME", "APP_URL", "AUTH_URL", "PORT", "HOSTNAME",
   "AUTH_TRUST_HOST", "SMTP_HOST", "SMTP_PORT", "SMTP_SECURE", "SMTP_FROM",

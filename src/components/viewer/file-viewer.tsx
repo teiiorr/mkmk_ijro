@@ -2,15 +2,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import type { PDFDocumentProxy, RenderTask } from "pdfjs-dist";
-import {
-  IconArrowLeft as Back,
-  IconDownload as Download,
-  IconMinus as Minus,
-  IconPlus as Plus,
-  IconLoader2 as Loader,
-  IconFileAlert as FileAlert,
-} from "@tabler/icons-react";
-import { Button } from "@/components/ui/button";
+import { IconArrowLeft, IconDownload, IconFileAlert, IconMinus, IconPlus } from "@tabler/icons-react";
+import { Button } from "@/components/ui-biib/Button";
+import { ButtonSpinner } from "@/components/ui-biib/ButtonSpinner";
+import { Line } from "@/components/ui-biib/Line";
 import { PDFJS_BASE } from "@/lib/app-shell/pdfjs";
 
 type Size = { w: number; h: number };
@@ -101,26 +96,22 @@ export function FileViewer({ src, name, downloadHref }: { src: string; name: str
 
   return (
     <div className="flex min-h-dvh flex-col bg-[var(--surface-2)]">
-      <header className="sticky top-0 z-20 flex h-14 items-center gap-2 border-b border-[var(--line)] bg-[var(--surface)] px-2 pt-[env(safe-area-inset-top)] sm:px-4">
-        <Button type="button" variant="ghost" size="sm" onClick={goBack} className="shrink-0">
-          <Back className="size-5" />
-          {t("back")}
-        </Button>
-        <p className="min-w-0 flex-1 truncate text-center text-sm font-semibold text-[var(--ink)]" title={title}>
-          {title}
-        </p>
-        <Button asChild variant="outline" size="sm" className="shrink-0">
-          <a href={downloadHref} aria-label={t("download")}>
-            <Download className="size-[18px]" />
-            <span className="max-sm:hidden">{t("download")}</span>
-          </a>
-        </Button>
+      <header className="sticky top-0 z-sticky border-b border-[var(--line)] bg-[var(--surface)] px-2 pt-[env(safe-area-inset-top)] sm:px-4">
+        <div className="flex h-16 items-center gap-2">
+          <Button iconOnly variant="ghost" icon={IconArrowLeft} aria-label={t("back")} onClick={goBack} />
+          <Line className="flex-1 font-medium text-[var(--ink)]">{title}</Line>
+          <Button asChild variant="glass" icon={IconDownload} className="btn-compact">
+            <a href={downloadHref} aria-label={t("download")}>
+              <span className="btn-text">{t("download")}</span>
+            </a>
+          </Button>
+        </div>
       </header>
 
       <main className="flex-1 pb-24">
         {state.kind === "loading" && (
           <div className="flex flex-col items-center gap-3 py-24 text-[var(--ink-3)]" role="status">
-            <Loader className="size-7 animate-spin text-[var(--tint)]" aria-hidden />
+            <ButtonSpinner size={28} />
             <p className="t-small">
               {t("loading")}
               {state.progress != null && ` ${Math.round(state.progress * 100)}%`}
@@ -130,14 +121,12 @@ export function FileViewer({ src, name, downloadHref }: { src: string; name: str
 
         {state.kind === "error" && (
           <div className="mx-auto flex max-w-sm flex-col items-center gap-4 px-4 py-24 text-center">
-            <FileAlert className="size-10 text-[var(--ink-3)]" aria-hidden />
-            <p className="text-[0.9375rem] text-[var(--ink-2)]">{t(`errors.${state.code}`)}</p>
+            <IconFileAlert className="size-12 text-[var(--accent-text)]" stroke={1.5} aria-hidden />
+            <p className="text-[var(--ink-2)]">{t(`errors.${state.code}`)}</p>
             <div className="flex gap-2">
-              <Button type="button" variant="outline" onClick={goBack}>
-                {t("back")}
-              </Button>
+              <Button variant="ghost" onClick={goBack}>{t("back")}</Button>
               {state.code === "failed" && (
-                <Button asChild>
+                <Button asChild icon={IconDownload}>
                   <a href={downloadHref}>{t("download")}</a>
                 </Button>
               )}
@@ -162,35 +151,12 @@ export function FileViewer({ src, name, downloadHref }: { src: string; name: str
 
       {showControls && (
         <div className="fixed inset-x-0 bottom-0 z-20 flex justify-center pb-[max(16px,env(safe-area-inset-bottom))]">
-          <div className="flex items-center gap-1 rounded-[12px] border border-[var(--line)] bg-[var(--surface)] p-1 shadow-[0_2px_8px_rgba(0,0,0,0.08)]">
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-sm"
-              aria-label={t("zoomOut")}
-              disabled={zoomIdx <= 0}
-              onClick={() => setZoom(ZOOMS[Math.max(0, zoomIdx - 1)])}
-            >
-              <Minus className="size-[18px]" />
-            </Button>
-            <button
-              type="button"
-              onClick={() => setZoom(1)}
-              className="min-w-14 rounded-[8px] px-2 py-1.5 text-center text-sm font-semibold tabular-nums text-[var(--ink)] hover:bg-[var(--surface-2)]"
-              aria-label={t("fitWidth")}
-            >
+          <div className="flex items-center gap-1 rounded-[var(--radius-control)] border border-[var(--line)] bg-[var(--surface)] p-1 shadow-[0_2px_8px_rgba(0,0,0,0.08)]">
+            <Button iconOnly variant="ghost" size="40" icon={IconMinus} aria-label={t("zoomOut")} disabled={zoomIdx <= 0} onClick={() => setZoom(ZOOMS[Math.max(0, zoomIdx - 1)])} />
+            <button type="button" onClick={() => setZoom(1)} aria-label={t("fitWidth")} className="min-h-11 min-w-16 rounded-[var(--radius-s)] px-2 text-center font-medium tabular-nums text-[var(--ink)] hover:bg-[var(--surface-2)]">
               {Math.round(zoom * 100)}%
             </button>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-sm"
-              aria-label={t("zoomIn")}
-              disabled={zoomIdx >= ZOOMS.length - 1}
-              onClick={() => setZoom(ZOOMS[Math.min(ZOOMS.length - 1, zoomIdx + 1)])}
-            >
-              <Plus className="size-[18px]" />
-            </Button>
+            <Button iconOnly variant="ghost" size="40" icon={IconPlus} aria-label={t("zoomIn")} disabled={zoomIdx >= ZOOMS.length - 1} onClick={() => setZoom(ZOOMS[Math.min(ZOOMS.length - 1, zoomIdx + 1)])} />
             {state.kind === "pdf" && <PageCounter sizes={state.sizes} zoom={zoom} />}
           </div>
         </div>

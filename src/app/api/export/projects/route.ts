@@ -2,177 +2,125 @@ import { NextRequest, NextResponse } from "next/server";
 import type ExcelJS from "exceljs";
 import { auth } from "@/lib/auth";
 import { listProjectsForReport } from "@/server/queries/projects";
+import { listProjectTypes } from "@/server/queries/stages";
 import { canSeeMoney } from "@/lib/permissions/money";
 import { derivedStatus, type DerivedStatus } from "@/lib/projects/progress";
+import { tashkentDayKey } from "@/lib/dates";
 import { APP_NAME } from "@/lib/brand";
 
 export const runtime = "nodejs";
 
-const STATUS_PRIORITY: Record<DerivedStatus, number> = { in_progress: 0, not_started: 1, on_hold: 2, completed: 3 };
+const COLUMNS = [
+  { header: "T/r", key: "no", width: 6 },
+  { header: "Film nomi", key: "name", width: 28 },
+  { header: "Rejissyor", key: "directors", width: 24 },
+  { header: "Studiya", key: "studios", width: 26 },
+  { header: "Telefon", key: "phone", width: 20 },
+  { header: "Filmning qisqacha mazmuni", key: "description", width: 60 },
+  { header: "Asos", key: "basis", width: 40 },
+  { header: "Talab qilinadigan mablagʻ, soʻm", key: "needed", width: 20 },
+  { header: "Oʻtkazilgan, soʻm", key: "paid", width: 20 },
+  { header: "Qoldiq, soʻm", key: "left", width: 20 },
+  { header: "Jarayon", key: "process", width: 60 },
+  { header: "Hozirgi bosqich", key: "stage", width: 26 },
+  { header: "Topshirish muddati", key: "deadline", width: 16 },
+  { header: "Holati", key: "status", width: 16 },
+] as const;
+const MONEY = ["needed", "paid", "left"] as const;
+const STATUS_LABEL: Record<DerivedStatus, string> = { in_progress: "Jarayonda", not_started: "Boshlanmagan", on_hold: "Toʻxtatilgan", completed: "Yakunlangan" };
+const fill = (argb: string): ExcelJS.FillPattern => ({ type: "pattern", pattern: "solid", fgColor: { argb } });
 
-const HEADERS = [
-  { header: "№", key: "no", width: 5 },
-  { header: "Loyiha nomi", key: "name", width: 32 },
-  { header: "Studiya nomi", key: "studio", width: 24 },
-  { header: "Shartnoma raqami", key: "contract", width: 18 },
-  { header: "Boshlanish sanasi", key: "start", width: 15 },
-  { header: "Tugash sanasi", key: "end", width: 15 },
-  { header: "Jami byudjet", key: "planned", width: 18 },
-  { header: "Jami toʻlangan", key: "paid", width: 18 },
-  { header: "Jami qoldiq", key: "remaining", width: 18 },
-  { header: "Joriy bosqich", key: "stage", width: 24 },
-  { header: "Joriy bosqich summasi", key: "stagePlanned", width: 20 },
-  { header: "Joriy bosqich toʻlovi", key: "stagePaid", width: 20 },
-  { header: "Joriy bosqich qoldigʻi", key: "stageRemaining", width: 20 },
-];
-const MONEY_COLS = ["planned", "paid", "remaining", "stagePlanned", "stagePaid", "stageRemaining"];
-
-const GREEN_FILL: ExcelJS.FillPattern = {
-  type: "pattern",
-  pattern: "solid",
-  fgColor: { argb: "FFD5F5E3" },
-};
-const HEADER_FILL: ExcelJS.FillPattern = {
-  type: "pattern",
-  pattern: "solid",
-  fgColor: { argb: "FF2E86C1" },
-};
-const TOTAL_FILL: ExcelJS.FillPattern = {
-  type: "pattern",
-  pattern: "solid",
-  fgColor: { argb: "FFF2F3F4" },
-};
-
+/** Loyihalar röyxati Excel'da: ustunlar va bölimlar qoğozdagi hujjatdagidek, oxirida jami. */
 export async function GET(req: NextRequest) {
-  const ExcelJS = (await import("exceljs")).default;
-  const { applyMontserrat } = await import("@/lib/excel");
-
   const session = await auth();
   if (!session?.user) return new NextResponse("unauthorized", { status: 401 });
-  // /projects dagi Excel tugmasi bilan bir xil: allowlist YOKI `money.view` grant.
+  // Hisobotda summalar bor: huquq sahifadagi Excel tugmasi bilan bir xil.
   if (!(await canSeeMoney({ id: session.user.id, email: session.user.email }))) return new NextResponse("forbidden", { status: 403 });
 
-  const sp = req.nextUrl.searchParams;
-  const statusTab = sp.get("status") || "all";
-  const raw = await listProjectsForReport({
-    search: sp.get("search"),
-    projectTypeId: sp.get("typeId"),
-    stage: sp.get("stage"),
-    payment: (sp.get("payment") as "paid" | "unpaid" | null) ?? null,
-    overdue: sp.get("overdue") === "1",
-  });
-
+  const [{ default: Excel }, { applyMontserrat }] = await Promise.all([import("exceljs"), import("@/lib/excel")]);
+  const param = (key: string) => req.nextUrl.searchParams.get(key) || null;
+  const status = param("status");
+  const today = tashkentDayKey(new Date());
+  const [raw, types] = await Promise.all([listProjectsForReport({ search: param("search"), projectTypeId: param("typeId") }), listProjectTypes("uz-latn")]);
   const rows = raw
     .map((r) => {
       const derived = derivedStatus(r.progress, r.statusOverride);
-      const atRisk = r.deadlineOverdue && derived !== "completed" && derived !== "on_hold";
-      return { ...r, derived, atRisk };
+      const due = r.deadline?.split(".").reverse().join("-");
+      return { ...r, derived, atRisk: !!due && due < today && derived !== "completed" && derived !== "on_hold" };
     })
-    .filter((r) => (statusTab === "all" ? true : statusTab === "at_risk" ? r.atRisk : r.derived === statusTab))
-    .sort((a, b) => (a.atRisk !== b.atRisk ? (a.atRisk ? -1 : 1) : STATUS_PRIORITY[a.derived] - STATUS_PRIORITY[b.derived]));
+    .filter((r) => !status || status === "all" || (status === "at_risk" ? r.atRisk : r.derived === status));
 
-  const wb = new ExcelJS.Workbook();
+  const wb = new Excel.Workbook();
   wb.creator = APP_NAME;
   wb.created = new Date();
-  const ws = wb.addWorksheet("Excel hisoboti");
-  ws.columns = HEADERS;
-
-  // Sarlavha qatorini bezaymiz
-  const headerRow = ws.getRow(1);
-  headerRow.height = 28;
-  for (let c = 1; c <= HEADERS.length; c++) {
-    const cell = headerRow.getCell(c);
-    cell.fill = HEADER_FILL;
-    cell.font = { name: "Montserrat", bold: true, color: { argb: "FFFFFFFF" }, size: 10 };
+  const ws = wb.addWorksheet("Loyihalar", { views: [{ state: "frozen", xSplit: 2, ySplit: 1 }] });
+  ws.columns = COLUMNS.map((c) => ({ ...c }));
+  const head = ws.getRow(1);
+  head.height = 32;
+  head.eachCell((cell) => {
+    cell.fill = fill("FFEFE9DC");
+    cell.font = { bold: true, size: 10 };
     cell.alignment = { horizontal: "center", vertical: "middle", wrapText: true };
-  }
-
-  let grandPlanned = 0;
-  let grandPaid = 0;
-  let grandStagePlanned = 0;
-  let grandStagePaid = 0;
-
-  rows.forEach((r, i) => {
-    const stageRem = Math.max(0, r.stagePlanned - r.stagePaid);
-    const totalRem = Math.max(0, r.plannedTotal - r.paidTotal);
-    grandPlanned += r.plannedTotal;
-    grandPaid += r.paidTotal;
-    grandStagePlanned += r.stagePlanned;
-    grandStagePaid += r.stagePaid;
-
-    const dataRow = ws.addRow({
-      no: i + 1,
-      name: r.name,
-      studio: r.studioName ?? "",
-      stage: r.activeStage ?? "",
-      contract: r.contractNumber ?? "",
-      start: r.startDate ?? "",
-      end: r.deadline ?? "",
-      planned: Math.round(r.plannedTotal),
-      paid: Math.round(r.paidTotal),
-      remaining: Math.round(totalRem),
-      stagePlanned: Math.round(r.stagePlanned),
-      stagePaid: Math.round(r.stagePaid),
-      stageRemaining: Math.round(stageRem),
-    });
-
-    // Joriy bosqich katagini yaşil rang bilan ajratamiz
-    if (r.activeStage) {
-      const stageCol = HEADERS.findIndex((h) => h.key === "stage") + 1;
-      dataRow.getCell(stageCol).fill = GREEN_FILL;
-      dataRow.getCell(stageCol).font = { name: "Montserrat", bold: true, color: { argb: "FF1E8449" }, size: 10 };
-    }
   });
 
-  // Umumiy jami qatori
-  const totalRowNum = rows.length + 2;
-  const totalRow = ws.addRow({
-    no: "",
-    name: "JAMI",
-    studio: "",
-    stage: "",
-    contract: "",
-    start: "",
-    end: "",
-    planned: Math.round(grandPlanned),
-    paid: Math.round(grandPaid),
-    remaining: Math.round(Math.max(0, grandPlanned - grandPaid)),
-    stagePlanned: Math.round(grandStagePlanned),
-    stagePaid: Math.round(grandStagePaid),
-    stageRemaining: Math.round(Math.max(0, grandStagePlanned - grandStagePaid)),
-  });
-  for (let c = 1; c <= HEADERS.length; c++) {
-    const cell = totalRow.getCell(c);
-    cell.fill = TOTAL_FILL;
-    cell.font = { name: "Montserrat", bold: true, size: 10 };
-  }
-
-  // Pul ustunlari uçun raqam formati va tekislash
-  for (const key of MONEY_COLS) {
-    const col = ws.getColumn(key);
-    col.numFmt = "#,##0";
-    col.alignment = { horizontal: "right" };
-  }
-  ws.getColumn("no").alignment = { horizontal: "center" };
-  ws.getColumn("start").alignment = { horizontal: "center" };
-  ws.getColumn("end").alignment = { horizontal: "center" };
-
-  // Ishlatilgan diapazonga ingiçka çegaralar qöyamiz
-  const thin = { style: "thin" as const, color: { argb: "FFBFBFBF" } };
-  const lastRow = totalRowNum;
-  for (let r = 1; r <= lastRow; r++) {
-    for (let c = 1; c <= HEADERS.length; c++) {
-      ws.getCell(r, c).border = { top: thin, left: thin, bottom: thin, right: thin };
+  let no = 0;
+  const groups = [...types.map((type) => ({ id: type.id as string | null, name: type.name })), { id: null, name: "Boshqa" }];
+  for (const group of groups) {
+    const items = rows.filter((r) => (group.id ? r.typeId === group.id : !types.some((type) => type.id === r.typeId)));
+    if (items.length === 0) continue;
+    const title = ws.addRow([`${group.name} (${items.length})`]);
+    ws.mergeCells(title.number, 1, title.number, COLUMNS.length);
+    title.getCell(1).font = { bold: true, size: 11 };
+    title.getCell(1).fill = fill("FFF7F4ED");
+    title.getCell(1).alignment = { horizontal: "center", vertical: "middle" };
+    for (const r of items) {
+      const row = ws.addRow({
+        no: ++no,
+        name: r.name,
+        directors: r.directors ?? "",
+        studios: r.studios ?? "",
+        phone: r.contactPhone ?? "",
+        description: r.description ?? "",
+        basis: r.legalBasis ?? "",
+        needed: r.needed ?? "",
+        paid: r.paid,
+        left: r.needed != null ? Math.max(0, r.needed - r.paid) : "",
+        process: r.currentStatus ?? "",
+        stage: r.activeStage ?? "",
+        deadline: r.deadline ?? "",
+        status: STATUS_LABEL[r.derived],
+      });
+      row.alignment = { vertical: "top", wrapText: true };
     }
   }
 
+  const sum = (pick: (r: (typeof rows)[number]) => number) => rows.reduce((total, r) => total + pick(r), 0);
+  const total = ws.addRow({
+    name: "Jami",
+    needed: sum((r) => r.needed ?? 0),
+    paid: sum((r) => r.paid),
+    left: sum((r) => (r.needed != null ? Math.max(0, r.needed - r.paid) : 0)),
+  });
+  total.eachCell({ includeEmpty: true }, (cell) => {
+    cell.fill = fill("FFEFE9DC");
+    cell.font = { bold: true, size: 10 };
+  });
+  for (const key of MONEY) {
+    const column = ws.getColumn(key);
+    column.numFmt = "#,##0";
+    column.alignment = { horizontal: "right", vertical: "top" };
+  }
+  const line = { style: "thin" as const, color: { argb: "FFCFC8B8" } };
+  ws.eachRow((row) => {
+    for (let c = 1; c <= COLUMNS.length; c++) row.getCell(c).border = { top: line, left: line, bottom: line, right: line };
+  });
   applyMontserrat(ws);
 
-  const buf = await wb.xlsx.writeBuffer();
-  return new NextResponse(new Uint8Array(buf), {
+  const buffer = await wb.xlsx.writeBuffer();
+  return new NextResponse(new Uint8Array(buffer), {
     headers: {
       "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-      "Content-Disposition": `attachment; filename="excel-hisoboti-${new Date().toISOString().slice(0, 10)}.xlsx"`,
+      "Content-Disposition": `attachment; filename="loyihalar-${today}.xlsx"`,
     },
   });
 }

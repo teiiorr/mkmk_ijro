@@ -1,52 +1,24 @@
-// Topşiriq hujjatlari (ilovalar) qoidalari: kim qöşa oladi, kim öçira oladi, kim köra
-// oladi va fayl qayerda saqlanadi. Sof mantiq (DB yöq): API, server amallari va UI bir xil
-// qoidaga tayanadi va unit-testlar bilan tekşiriladi.
+// Topşiriq hujjatlari qoidalari: kim qöşa oladi, kim öçira oladi va fayl qayerda saqlanadi.
+// Kim köra olişini server hal qiladi (canViewTask). Sof mantiq (DB yöq): API, server amallari va
+// UI bir xil qoidaga tayanadi va unit-testlar bilan tekşiriladi.
 
 /** Bitta topşiriqqa biriktiriladigan hujjatlar soni çegarasi. */
 export const MAX_TASK_ATTACHMENTS = 20;
 
 /**
- * `owner` (tizim egasi) va `supervisor` (topşiriq nazoratçisi) istalgan topşiriqda hujjat
- * qöşadi va öçiradi: topşiriq berilgandan keyin ham hujjatlarni almaştirişi kerak.
+ * `manager`: topşiriqni boşqara oladigan xodim (canManageStudioTask: bergan xodim, rahbariyat,
+ * loyiha muharriri) yoki tizim egasi. Studiya hujjat qöşmaydi, u öz faylini «Javobim» orqali yuboradi.
  */
-export type AttachmentViewer = { id: string; position: string; owner?: boolean; supervisor?: boolean };
+export type AttachmentViewer = { id: string; position: string; manager: boolean };
 
-/** Topşiriqdagi iştirok: kim bergan, kimlar ijroçi va topşiriq turi (fishka uçun). */
-export type TaskParticipation = { createdByUserId: string; assigneeIds: readonly string[]; taskType?: string | null };
-
-const LEADERS = new Set(["direktor", "orinbosar"]);
-const manager = (v: AttachmentViewer) => !!v.owner || !!v.supervisor || LEADERS.has(v.position);
-
-function isContractor(v: AttachmentViewer): boolean {
-  return v.position === "kontragent";
+export function canAddTaskAttachments(viewer: AttachmentViewer): boolean {
+  return viewer.position !== "kontragent" && viewer.manager;
 }
 
-/**
- * Hujjat qöşiş: topşiriq bergan xodim, içki ijroçilar va rahbariyat (direktor, örinbosar).
- * Studiya (kontragent) hujjat qöşmaydi, u öz faylini «Javobim» orqali yuboradi.
- */
-export function canAddTaskAttachments(viewer: AttachmentViewer, task: TaskParticipation): boolean {
-  if (isContractor(viewer)) return false;
-  return manager(viewer) || task.createdByUserId === viewer.id || task.assigneeIds.includes(viewer.id);
-}
-
-/** Öçiriş: hujjatni yuklagan xodim, topşiriq bergan xodim yoki rahbariyat. */
-export function canDeleteTaskAttachment(
-  viewer: AttachmentViewer,
-  task: Pick<TaskParticipation, "createdByUserId">,
-  uploadedByUserId: string | null | undefined,
-): boolean {
-  if (isContractor(viewer)) return false;
-  return manager(viewer) || task.createdByUserId === viewer.id || (!!uploadedByUserId && uploadedByUserId === viewer.id);
-}
-
-/**
- * Köriş va yuklab oliş: içki xodimlar (topşiriq sahifasi ularga oçiq) va faqat öziga
- * tayinlangan topşiriq böyiça studiya.
- */
-export function canViewTaskAttachments(viewer: AttachmentViewer, task: Pick<TaskParticipation, "assigneeIds">): boolean {
-  if (!isContractor(viewer)) return true;
-  return task.assigneeIds.includes(viewer.id);
+/** Öçiriş: hujjatni yuklagan xodim yoki topşiriqni boşqaruvçi. */
+export function canDeleteTaskAttachment(viewer: AttachmentViewer, uploadedByUserId: string | null | undefined): boolean {
+  if (viewer.position === "kontragent") return false;
+  return viewer.manager || (!!uploadedByUserId && uploadedByUserId === viewer.id);
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

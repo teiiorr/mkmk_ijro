@@ -4,18 +4,16 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
 import { toast } from "sonner";
-import {
-  IconCalendarPlus as CalendarPlus,
-  IconAlertTriangle as Alert,
-  IconCalendarEvent as Calendar,
-  IconArrowRight as Arrow,
-} from "@tabler/icons-react";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { IconAlertTriangle, IconCalendarEvent, IconCalendarPlus, IconCheck, IconInbox } from "@tabler/icons-react";
+import { EmptyState } from "@/components/empty-state";
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Button } from "@/components/ui-biib/Button";
+import { Field } from "@/components/ui-biib/Field";
+import { Input } from "@/components/ui-biib/Input";
+import { Line } from "@/components/ui-biib/Line";
+import { IconTile, RowText } from "@/components/ui-biib/Rows";
 import { Status, type StatusTone } from "@/components/ui-biib/Status";
+import { Textarea } from "@/components/ui-biib/Textarea";
 import { formatDate, timeAgo } from "@/lib/dates";
 import { createStageRequest, decideStageRequest } from "@/server/actions/studio";
 
@@ -62,51 +60,36 @@ export function StageRequestButtons({ stageId, currentDeadline }: { stageId: str
 
   return (
     <>
-      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-        <Button variant="outline" onClick={() => setOpen("deadline")} className="justify-start">
-          <CalendarPlus className="size-4 text-[var(--tint)]" /> {t("studio.requests.deadlineBtn")}
-        </Button>
-        <Button variant="outline" onClick={() => setOpen("blocker")} className="justify-start">
-          <Alert className="size-4 text-[var(--warning)]" /> {t("studio.requests.blockerBtn")}
-        </Button>
+      <div className="flex flex-wrap justify-end gap-2">
+        <Button variant="glass" icon={IconAlertTriangle} onClick={() => setOpen("blocker")}>{t("studio.requests.blockerBtn")}</Button>
+        <Button variant="glass" icon={IconCalendarPlus} onClick={() => setOpen("deadline")}>{t("studio.requests.deadlineBtn")}</Button>
       </div>
 
-      <Dialog open={open !== null} onOpenChange={(o) => { if (!o) close(); }}>
-        <DialogContent>
+      <Dialog open={open !== null} onOpenChange={(o) => !o && close()}>
+        <DialogContent className="sm:max-w-md" aria-describedby={undefined}>
           <DialogHeader>
-            <DialogTitle>{open === "deadline" ? t("studio.requests.deadlineTitle") : t("studio.requests.blockerTitle")}</DialogTitle>
+            <DialogTitle>{t(open === "deadline" ? "studio.requests.deadlineTitle" : "studio.requests.blockerTitle")}</DialogTitle>
           </DialogHeader>
-          <div className="space-y-4">
+          <form
+            className="flex flex-col gap-5"
+            onSubmit={(e) => {
+              e.preventDefault();
+              submit();
+            }}
+          >
             {open === "deadline" && (
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <div className="space-y-1.5">
-                  <Label>{t("studio.requests.currentDeadline")}</Label>
-                  <p className="flex h-11 items-center rounded-[var(--radius-m)] bg-[var(--surface-2)] px-3 text-sm font-semibold text-[var(--ink)]">
-                    {currentDeadline ? formatDate(currentDeadline, locale) : "—"}
-                  </p>
-                </div>
-                <div className="space-y-1.5">
-                  <Label htmlFor="req-date">{t("studio.requests.newDeadline")}</Label>
-                  <Input id="req-date" type="date" min={minDate} value={date} onChange={(e) => setDate(e.target.value)} />
-                </div>
-              </div>
+              <Field id="req-date" label={t("studio.requests.newDeadline")} hint={currentDeadline ? `${t("studio.requests.currentDeadline")}: ${formatDate(currentDeadline, locale)}` : undefined} required>
+                {(control) => <Input {...control} type="date" min={minDate} value={date} onChange={(e) => setDate(e.target.value)} />}
+              </Field>
             )}
-            <div className="space-y-1.5">
-              <Label htmlFor="req-msg">{t("studio.requests.reason")}</Label>
-              <Textarea
-                id="req-msg"
-                rows={4}
-                maxLength={2000}
-                value={message}
-                onChange={(e) => setMessage(e.target.value)}
-                placeholder={open === "deadline" ? t("studio.requests.reasonDeadline") : t("studio.requests.reasonBlocker")}
-              />
-            </div>
-            <div className="flex justify-end gap-2">
-              <Button variant="ghost" onClick={close} disabled={pending}>{t("studio.currentStatus.cancel")}</Button>
-              <Button onClick={submit} disabled={pending || !valid}>{t("studio.requests.send")}</Button>
-            </div>
-          </div>
+            <Field id="req-msg" label={t(open === "deadline" ? "studio.requests.reasonDeadline" : "studio.requests.reasonBlocker")} required>
+              {(control) => <Textarea {...control} rows={4} maxLength={2000} value={message} onChange={(e) => setMessage(e.target.value)} />}
+            </Field>
+            <DialogFooter>
+              <Button variant="ghost" onClick={close} disabled={pending}>{t("common.cancel")}</Button>
+              <Button type="submit" loading={pending} disabled={!valid}>{t("studio.requests.send")}</Button>
+            </DialogFooter>
+          </form>
         </DialogContent>
       </Dialog>
     </>
@@ -138,7 +121,7 @@ const STATUS_TONE: Record<RequestItem["status"], StatusTone> = {
   rejected: "danger",
 };
 
-/** Soʻrovlar — ajratuvchi qatorlar (quti emas). `canDecide` boʻlsa (xodim) — qaror tugmalari. */
+/** Studiya sörovlari. `canDecide`: xodim şu yerning özida qaror qiladi. */
 export function StageRequestsList({
   requests,
   canDecide = false,
@@ -148,63 +131,44 @@ export function StageRequestsList({
   requests: RequestItem[];
   canDecide?: boolean;
   showProject?: boolean;
-  /** Loyiha/bosqich havolasi uchun asos: "/projects" (xodim) yoki "/contractor/projects" (studiya). */
+  /** Bosqiç havolasi uçun asos: "/projects" (xodim) yoki "/contractor/projects" (studiya). */
   linkBase?: string;
 }) {
   const t = useTranslations();
   const locale = useLocale();
 
-  if (requests.length === 0) {
-    return <p className="py-6 text-center t-small text-[var(--ink-3)]">{t("studio.requests.empty")}</p>;
-  }
+  if (requests.length === 0) return <EmptyState compact icon={IconInbox} title={t("studio.requests.empty")} />;
   return (
     <ul className="divide-y divide-[var(--line)]">
-      {requests.map((r) => (
-        <li key={r.id} className="py-4 first:pt-0 last:pb-0">
-          <div className="flex flex-wrap items-center gap-2">
-            {r.type === "deadline"
-              ? <Calendar className="size-4 shrink-0 text-[var(--tint)]" aria-hidden />
-              : <Alert className="size-4 shrink-0 text-[var(--warning)]" aria-hidden />}
-            <span className="text-sm font-bold text-[var(--ink)]">{t(`studio.requests.types.${r.type}`)}</span>
-            {r.status === "pending" ? (
-              <Status tone={STATUS_TONE[r.status]} dot>{t(`studio.requests.statuses.${r.status}`)}</Status>
+      {requests.map((r) => {
+        const head = (
+          <>
+            <IconTile icon={r.type === "deadline" ? IconCalendarEvent : IconAlertTriangle} />
+            <RowText
+              title={[t(`studio.requests.types.${r.type}`), showProject && r.projectName].filter(Boolean).join(": ")}
+              sub={[showProject && r.stageName, r.studioName, r.requestedByName, timeAgo(r.createdAt, locale)].filter(Boolean).join(", ")}
+              status={<Status tone={STATUS_TONE[r.status]}>{t(`studio.requests.statuses.${r.status}`)}</Status>}
+            />
+          </>
+        );
+        return (
+          <li key={r.id} className="flex flex-col gap-3 py-4 first:pt-0 last:pb-0">
+            {showProject && linkBase ? (
+              <Link href={`${linkBase}/${r.projectId}/stages/${r.stageId}`} className="pressable flex min-w-0 items-center gap-3">{head}</Link>
             ) : (
-              <Status tone={STATUS_TONE[r.status]}>{t(`studio.requests.statuses.${r.status}`)}</Status>
+              <div className="flex min-w-0 items-center gap-3">{head}</div>
             )}
-            <span className="ml-auto t-micro text-[var(--ink-3)]">{timeAgo(r.createdAt, locale)}</span>
-          </div>
-
-          {(showProject || r.studioName) && (
-            <p className="mt-1.5 t-small text-[var(--ink-3)]">
-              {r.studioName && <span className="font-semibold text-[var(--ink)]">{r.studioName}</span>}
-              {r.studioName && showProject && ", "}
-              {showProject && (linkBase ? (
-                <Link href={`${linkBase}/${r.projectId}/stages/${r.stageId}`} className="hover:text-[var(--ink)] hover:underline">
-                  {r.projectName}, {r.stageName}
-                </Link>
-              ) : `${r.projectName}, ${r.stageName}`)}
-            </p>
-          )}
-
-          <p className="mt-2 whitespace-pre-wrap break-words text-sm leading-relaxed text-[var(--ink)]">{r.message}</p>
-
-          {r.type === "deadline" && r.requestedDeadline && (
-            <p className="mt-2 inline-flex flex-wrap items-center gap-1.5 text-sm font-semibold text-[var(--ink-2)]">
-              {r.currentDeadline ? formatDate(r.currentDeadline, locale) : "—"}
-              <Arrow className="size-3.5 text-[var(--ink-3)]" aria-hidden />
-              <span className="text-[var(--tint)]">{formatDate(r.requestedDeadline, locale)}</span>
-            </p>
-          )}
-
-          {r.requestedByName && <p className="mt-1.5 t-micro text-[var(--ink-3)]">{r.requestedByName}</p>}
-
-          {r.status !== "pending" && r.decisionNote && (
-            <p className="mt-2 border-l-2 border-[var(--line)] pl-3 t-small italic text-[var(--ink-3)]">{r.decisionNote}</p>
-          )}
-
-          {canDecide && r.status === "pending" && <DecisionControls request={r} />}
-        </li>
-      ))}
+            {r.type === "deadline" && r.requestedDeadline && (
+              <Line className="font-semibold tabular-nums text-[var(--ink)]">
+                {[r.currentDeadline && formatDate(r.currentDeadline, locale), formatDate(r.requestedDeadline, locale)].filter(Boolean).join(" → ")}
+              </Line>
+            )}
+            <p className="whitespace-pre-wrap text-[var(--ink)] [overflow-wrap:anywhere]">{r.message}</p>
+            {r.status !== "pending" && r.decisionNote && <p className="text-[var(--ink-2)] [overflow-wrap:anywhere]">{r.decisionNote}</p>}
+            {canDecide && r.status === "pending" && <DecisionControls request={r} />}
+          </li>
+        );
+      })}
     </ul>
   );
 }
@@ -229,17 +193,13 @@ function DecisionControls({ request }: { request: RequestItem }) {
   }
 
   return (
-    <div className="mt-3 space-y-2">
-      <Input value={note} onChange={(e) => setNote(e.target.value)} maxLength={1000} placeholder={t("studio.requests.decisionNote")} />
+    <div className="flex flex-col gap-3">
+      <Input value={note} onChange={(e) => setNote(e.target.value)} maxLength={1000} placeholder={t("studio.requests.decisionNote")} aria-label={t("studio.requests.decisionNote")} />
       <div className="flex flex-wrap justify-end gap-2">
-        <Button size="sm" variant="outline" onClick={() => decide("rejected")} disabled={pending}>
-          {t("studio.requests.reject")}
+        <Button variant="glass" onClick={() => decide("rejected")} disabled={pending}>{t("studio.requests.reject")}</Button>
+        <Button icon={IconCheck} onClick={() => decide(request.type === "deadline" ? "approved" : "resolved")} loading={pending}>
+          {t(request.type === "deadline" ? "studio.requests.approve" : "studio.requests.resolve")}
         </Button>
-        {request.type === "deadline" ? (
-          <Button size="sm" onClick={() => decide("approved")} disabled={pending}>{t("studio.requests.approve")}</Button>
-        ) : (
-          <Button size="sm" onClick={() => decide("resolved")} disabled={pending}>{t("studio.requests.resolve")}</Button>
-        )}
       </div>
     </div>
   );

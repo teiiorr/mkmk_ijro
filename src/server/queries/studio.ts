@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, desc, eq, inArray, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import {
   activityLog,
@@ -140,7 +140,7 @@ export async function getStudioScorecard(companyId: string): Promise<StudioScore
   const prjRows = await db
     .select({ id: projects.id, status: projects.status })
     .from(projects)
-    .where(or(eq(projects.externalCompanyId, companyId), extraIds.length ? inArray(projects.id, extraIds) : sql`false`));
+    .where(and(isNull(projects.deletedAt), or(eq(projects.externalCompanyId, companyId), extraIds.length ? inArray(projects.id, extraIds) : sql`false`)));
   const projectIds = prjRows.map((p) => p.id);
   const projectCount = prjRows.length;
   const completedProjects = prjRows.filter((p) => p.status === "completed").length;

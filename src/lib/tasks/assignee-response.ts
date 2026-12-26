@@ -5,10 +5,10 @@ import { db } from "@/lib/db";
 import { taskAssignees, tasks } from "@/lib/db/schema";
 import { logActivity } from "@/lib/audit";
 import { notify } from "@/lib/notifications";
+import { staffTaskPath, studioTaskPath } from "@/lib/tasks/links";
 
 /**
- * Ijroçining javobini saqlaş: oddiy javob ham, yordam faylidan "öz nomidan javob" ham şu yerdan
- * ötadi, şunda ikkalasi bir xil işlaydi (holat, tarix, yaratuvçiga xabar).
+ * Studiya javobini saqlaş: holat, tarix va topşiriq bergan xodimga xabar birga ketadi.
  * Server-only modul: server action emas, foydalanuvçi id'sini tekşirilgan çaqiruvçi beradi.
  */
 
@@ -37,8 +37,6 @@ export async function saveAssigneeResponse(opts: {
   text: string;
   /** undefined: avvalgi fayl qoladi (javobni tahrirlaşda yangi fayl tanlanmagan). */
   file: { url: string; name: string } | null | undefined;
-  /** Tarixda: javob yordam faylidan yuborilgan bölsa, öşa yozuv. */
-  contributionId?: string;
 }): Promise<void> {
   await db
     .update(taskAssignees)
@@ -61,7 +59,6 @@ export async function saveAssigneeResponse(opts: {
     action: "task.response_submitted",
     entityType: "task",
     entityId: opts.taskId,
-    newValue: opts.contributionId ? { fromContribution: opts.contributionId } : undefined,
   });
 
   // Yaratuvçiga xabar beramiz
@@ -76,10 +73,11 @@ export async function saveAssigneeResponse(opts: {
       type: "task.response_submitted",
       title: `Javob kiritildi: ${t.title}`,
       message: opts.text.slice(0, 280),
-      link: `/tasks/${opts.taskId}`,
+      link: staffTaskPath(opts.taskId),
       entityType: "task",
       entityId: opts.taskId,
     });
   }
-  revalidatePath(`/tasks/${opts.taskId}`);
+  revalidatePath(staffTaskPath(opts.taskId));
+  revalidatePath(studioTaskPath(opts.taskId));
 }

@@ -3,26 +3,26 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
-import { IconPencil as Pencil, IconDeviceFloppy as Save } from "@tabler/icons-react";
-import { Button } from "@/components/ui/button";
+import { IconPencil } from "@tabler/icons-react";
+import { Button } from "@/components/ui-biib/Button";
 import { Textarea } from "@/components/ui-biib/Textarea";
 import { setStageRequirements } from "@/server/actions/stages";
 
-/** Xodim studiya bu bosqiçda nima topşirişi kerakligini yozadi (studiya uçun faqat öqiş). */
-export function StageRequirementsEditor({ stageId, initial }: { stageId: string; initial: string | null }) {
+/** Studiya bu bosqiçda nima topşirişi kerakligi. Xodim yozadi, studiya faqat öqiydi. */
+export function StageRequirements({ stageId, initial, canEdit }: { stageId: string; initial: string | null; canEdit: boolean }) {
   const t = useTranslations();
   const router = useRouter();
-  const [editing, setEditing] = useState(false);
-  const [val, setVal] = useState(initial ?? "");
+  const [draft, setDraft] = useState<string | null>(null);
   const [pending, start] = useTransition();
+  const editing = draft !== null;
 
   function save() {
     start(async () => {
       try {
-        const r = await setStageRequirements(stageId, val);
+        const r = await setStageRequirements(stageId, draft ?? "");
         if (!r.ok) { toast.error(t(`common.actionErrors.${r.error}` as "common.actionErrors.not_found")); return; }
         toast.success(t("common.saved"));
-        setEditing(false);
+        setDraft(null);
         router.refresh();
       } catch {
         toast.error(t("common.error"));
@@ -30,35 +30,23 @@ export function StageRequirementsEditor({ stageId, initial }: { stageId: string;
     });
   }
 
-  if (!editing) {
-    return (
-      <div className="space-y-1">
-        <div className="flex items-center justify-between gap-2">
-          <h4 className="t-label text-[var(--ink)]">{t("review.requirements")}</h4>
-          <button onClick={() => setEditing(true)} className="inline-flex items-center gap-1 t-micro font-semibold text-[var(--tint)] hover:underline">
-            <Pencil className="size-3.5" aria-hidden />{t("common.edit")}
-          </button>
-        </div>
-        <p className="whitespace-pre-wrap t-small text-[var(--ink-2)]">{initial || t("review.noRequirements")}</p>
-      </div>
-    );
-  }
-
   return (
-    <div className="space-y-2">
-      <h4 className="t-label text-[var(--ink)]">{t("review.requirements")}</h4>
-      <Textarea
-        value={val}
-        onChange={(e) => setVal(e.target.value)}
-        rows={3}
-        autoFocus
-        placeholder={t("review.requirements")}
-        className="min-h-24"
-      />
-      <div className="flex items-center justify-end gap-2">
-        <Button onClick={() => { setEditing(false); setVal(initial ?? ""); }} disabled={pending} variant="ghost" size="sm">{t("common.cancel")}</Button>
-        <Button onClick={save} disabled={pending} size="sm"><Save className="size-4" />{t("common.save")}</Button>
+    <div>
+      <div className="flex min-h-11 items-center justify-between gap-3">
+        <h3 id={`req-${stageId}`} className="font-semibold text-[var(--ink)]">{t("review.requirements")}</h3>
+        {canEdit && !editing && <Button variant="glass" size="40" icon={IconPencil} onClick={() => setDraft(initial ?? "")}>{t("common.edit")}</Button>}
       </div>
+      {editing ? (
+        <div className="mt-2 flex flex-col gap-3">
+          <Textarea value={draft} onChange={(e) => setDraft(e.target.value)} rows={4} autoFocus aria-labelledby={`req-${stageId}`} />
+          <div className="flex justify-end gap-2">
+            <Button variant="ghost" onClick={() => setDraft(null)} disabled={pending}>{t("common.cancel")}</Button>
+            <Button onClick={save} loading={pending}>{t("common.save")}</Button>
+          </div>
+        </div>
+      ) : (
+        <p className="whitespace-pre-wrap text-[var(--ink-2)] [overflow-wrap:anywhere]">{initial || t("review.noRequirements")}</p>
+      )}
     </div>
   );
 }

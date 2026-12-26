@@ -1,11 +1,16 @@
 "use client";
+
+import { useId, useState } from "react";
 import Link from "next/link";
-import { IconCheck as Check, IconLock as Lock, IconChevronRight as ChevronRight } from "@tabler/icons-react";
-import { useTranslations, useLocale } from "next-intl";
-import { Status, type StatusTone } from "@/components/ui-biib/Status";
-import { DeadlineCountdown } from "@/components/tasks/deadline-countdown";
+import { useLocale, useTranslations } from "next-intl";
+import { IconCheck, IconChevronDown, IconChevronRight, IconChevronUp, IconLock, IconPlayerPlayFilled } from "@tabler/icons-react";
+import { Button } from "@/components/ui-biib/Button";
+import { Card } from "@/components/ui-biib/Card";
 import { formatDate } from "@/lib/dates";
+import { stageProgress } from "@/lib/projects/progress";
 import { shortName } from "@/lib/names";
+import { cn } from "@/lib/utils";
+import { Line } from "@/components/ui-biib/Line";
 
 export type StagePathItem = {
   id: string;
@@ -17,74 +22,78 @@ export type StagePathItem = {
 };
 
 /**
- * Vertikal bosqiçlar zinapoyasi. Holat rangli punktir teg bilan körsatiladi (yaşil — bajarilgan,
- * sariq — faol, qizil — qulflangan). Tuzilma har qanday enda toza joylaşadi: nom butun
- * qatorni egallaydi, holat tegi va meta esa pastdagi qatorda — şunda uzun bosqiç nomlari
- * mobilda heç qaçon siqilib qolmaydi. Bajarilgan qism uçun töq yaşil ulagiç,
- * oldindagi qism uçun punktir.
+ * Bosqiçlar: nechta tugagani, hozirgisi katta qatorda, qolganlari tugma ostida.
+ * Qatorni bosiş bosqiç sahifasini oçadi (hujjatlar, tölovlar, tekşiruv).
  */
-export function StagePath({ projectId, stages, basePath }: { projectId: string; stages: StagePathItem[]; basePath?: string }) {
-  const t = useTranslations();
+export function StagePath({ projectId, stages, basePath = "/projects" }: { projectId: string; stages: StagePathItem[]; basePath?: string }) {
+  const t = useTranslations("projects.stagePath");
   const locale = useLocale();
+  const listId = useId();
+  const [open, setOpen] = useState(false);
+
+  const done = stages.filter((s) => s.status === "completed").length;
+  const active = stages.find((s) => s.status === "active");
+  const percent = stageProgress(stages);
+  const href = (id: string) => `${basePath}/${projectId}/stages/${id}`;
+  const meta = (s: StagePathItem) => [shortName(s.responsibleName), s.plannedDeadline ? formatDate(s.plannedDeadline, locale) : null].filter(Boolean).join(", ");
 
   return (
-    <ol>
-      {stages.map((s, i) => {
-        const isCompleted = s.status === "completed";
-        const isActive = s.status === "active";
-        const isLocked = !isCompleted && !isActive;
-        const last = i === stages.length - 1;
+    <Card>
+      <div className="flex items-baseline justify-between gap-3">
+        <Line className="text-[var(--ink-2)]">{t("count", { done, total: stages.length })}</Line>
+        <p className="t-h4 tabular-nums text-[var(--ink)]">{percent}%</p>
+      </div>
+      <div className="mt-2 h-2.5 overflow-hidden rounded-full bg-[var(--surface-2)]" aria-hidden>
+        {percent > 0 && <div className="bar-fill h-full rounded-full bg-[var(--success)]" style={{ width: `${percent}%` }} />}
+      </div>
 
-        const tone: StatusTone = isCompleted ? "success" : isActive ? "info" : "neutral";
-        const label = isCompleted ? t("projects.stagePath.done") : isActive ? t("projects.stagePath.active") : t("projects.stagePath.locked");
+      {active && (
+        <Link href={href(active.id)} className="pressable mt-4 flex min-h-[4.25rem] items-center gap-3 rounded-[var(--radius-control)] border border-[var(--line-strong)] p-3">
+          <span aria-hidden className="grid size-11 shrink-0 place-items-center rounded-[var(--radius-control)] bg-[var(--surface-2)] text-[var(--accent-text)]">
+            <IconPlayerPlayFilled className="size-5" />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="t-small block text-[var(--ink-3)]">{t("now")}</span>
+            <Line className="font-medium text-[var(--ink)]">{active.name}</Line>
+            {meta(active) && <Line className="t-small text-[var(--ink-2)]">{meta(active)}</Line>}
+          </span>
+          <IconChevronRight aria-hidden className="size-5 shrink-0 text-[var(--ink-3)]" />
+        </Link>
+      )}
 
-        return (
-          <li key={s.id}>
-            <Link
-              href={`${basePath ?? "/projects"}/${projectId}/stages/${s.id}`}
-              className="group flex gap-3 rounded-xl transition-colors hover:bg-[var(--surface-2)] sm:gap-4"
-            >
-              {/* holat doirasi va ulagiç (töq yaşil — bajarilgan / punktir — oldinda) */}
-              <div className="flex flex-col items-center">
-                <span
-                  className={`grid size-10 shrink-0 place-items-center rounded-full text-sm font-bold ${
-                    isCompleted
-                      ? "bg-[var(--success)] text-white"
-                      : isActive
-                        ? "border-2 border-[var(--tint)] text-[var(--tint)]"
-                        : "border-2 border-dashed border-[var(--line-strong)] text-[var(--ink-3)]"
-                  }`}
-                >
-                  {isCompleted ? <Check className="size-5" /> : isActive ? i + 1 : <Lock className="size-4" />}
-                </span>
-                {!last &&
-                  (isCompleted ? (
-                    <span aria-hidden className="my-1 w-0.5 flex-1 rounded bg-[var(--success)]" />
-                  ) : (
-                    <span aria-hidden className="my-1 w-0 flex-1 border-l-2 border-dashed border-[var(--line)]" />
-                  ))}
-              </div>
+      {stages.length > 1 && (
+        <div className="mt-2 flex justify-end">
+          <Button variant="ghost" size="40" icon={open ? IconChevronUp : IconChevronDown} iconPosition="end" aria-expanded={open} aria-controls={listId} onClick={() => setOpen(!open)}>
+            {t(open ? "hideAll" : "showAll")}
+          </Button>
+        </div>
+      )}
 
-              {/* mazmun */}
-              <div className="min-w-0 flex-1 pb-3 pr-1">
-                <div className="flex min-h-10 items-center gap-2">
-                  <span className={`min-w-0 flex-1 font-semibold leading-6 truncate ${isLocked ? "text-[var(--ink-3)]" : "text-[var(--ink)]"}`}>
-                    {i + 1}. {s.name}
+      <div id={listId} className="reveal" data-open={open} inert={!open}>
+        <ol className="divide-y divide-[var(--line)]">
+          {stages.map((s, i) => {
+            const isDone = s.status === "completed";
+            const isActive = s.status === "active";
+            return (
+              <li key={s.id}>
+                <Link href={href(s.id)} className="flex min-h-14 items-center gap-3 py-2">
+                  <span
+                    aria-hidden
+                    className={cn(
+                      "grid size-8 shrink-0 place-items-center rounded-full",
+                      isDone ? "bg-[var(--success-soft)] text-[var(--success)]" : isActive ? "bg-[var(--surface-2)] text-[var(--accent-text)]" : "text-[var(--ink-3)]",
+                    )}
+                  >
+                    {isDone ? <IconCheck className="size-5" stroke={2.25} /> : isActive ? <IconPlayerPlayFilled className="size-4" /> : <IconLock className="size-[18px]" stroke={1.75} />}
                   </span>
-                  <Status tone={tone}>{label}</Status>
-                  {isActive && s.plannedDeadline && <DeadlineCountdown deadline={s.plannedDeadline} />}
-                  <ChevronRight className="size-5 shrink-0 text-[var(--ink-3)] transition-colors group-hover:text-[var(--ink)]" />
-                </div>
-                {(s.responsibleName || s.plannedDeadline) && (
-                  <p className="mt-1 text-sm text-[var(--ink-2)] truncate">
-                    {[shortName(s.responsibleName), s.plannedDeadline ? formatDate(s.plannedDeadline, locale) : null].filter(Boolean).join(", ")}
-                  </p>
-                )}
-              </div>
-            </Link>
-          </li>
-        );
-      })}
-    </ol>
+                  <Line className={cn("flex-1", isActive ? "font-medium text-[var(--ink)]" : "text-[var(--ink-2)]")}>{`${i + 1}. ${s.name}`}</Line>
+                  <span className="t-small shrink-0 text-[var(--ink-3)]">{t(isDone ? "done" : isActive ? "active" : "locked")}</span>
+                </Link>
+              </li>
+            );
+          })}
+        </ol>
+      </div>
+    </Card>
   );
 }

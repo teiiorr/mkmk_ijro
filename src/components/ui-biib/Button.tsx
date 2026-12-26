@@ -19,6 +19,8 @@ interface ButtonOwnProps {
   readonly icon?: TablerIcon;
   readonly iconPosition?: "start" | "end";
   readonly loading?: boolean;
+  /** Qaytarib bölmaydigan amal (öçiriş): qizil. */
+  readonly danger?: boolean;
   readonly disabled?: boolean;
   /** Nega oʻchiqligi: tooltip boʻlib chiqadi, tugma fokuslanadigan boʻlib qoladi. */
   readonly disabledReason?: string;
@@ -45,6 +47,7 @@ export function Button(props: ButtonProps) {
     icon: IconCmp,
     iconPosition = "start",
     loading = false,
+    danger = false,
     disabled = false,
     disabledReason,
     asChild = false,
@@ -60,8 +63,8 @@ export function Button(props: ButtonProps) {
   const inactive = disabled || loading;
   const iconSize = BUTTON_ICON_SIZE[size];
   const Component = asChild ? Slot : "button";
-  const hasIcon = Boolean(IconCmp);
-  const iconSlot = iconOnly ? "only" : hasIcon || loading ? iconPosition : undefined;
+  const iconSlot = iconOnly ? "only" : IconCmp ? iconPosition : undefined;
+  const cover = loading && !iconSlot;
 
   const graphic = loading ? (
     <ButtonSpinner size={iconSize} />
@@ -78,7 +81,7 @@ export function Button(props: ButtonProps) {
       data-variant={variant}
       data-size={size}
       data-icon={iconSlot}
-      data-text={variant === "glass" ? "true" : undefined}
+      data-danger={danger || undefined}
       aria-disabled={inactive ? "true" : undefined}
       aria-busy={loading ? "true" : undefined}
       disabled={!asChild && disabled && !disabledReason ? true : undefined}
@@ -87,15 +90,16 @@ export function Button(props: ButtonProps) {
       {iconSlot === "only"
         ? graphic
         : [
-            graphic && iconPosition === "start" ? <span key="start">{graphic}</span> : null,
+            graphic && iconSlot === "start" ? <span key="start" aria-hidden className="btn-icon">{graphic}</span> : null,
             asChild ? (
               <Slottable key="label">{children}</Slottable>
             ) : (
-              <span key="label" className="text-trim">
+              <span key="label" className={cx("text-trim", cover && "opacity-0")}>
                 {children}
               </span>
             ),
-            graphic && iconPosition === "end" ? <span key="end">{graphic}</span> : null,
+            graphic && iconSlot === "end" ? <span key="end" aria-hidden className="btn-icon">{graphic}</span> : null,
+            cover ? <span key="cover" aria-hidden className="btn-cover">{graphic}</span> : null,
           ]}
     </Component>
   );

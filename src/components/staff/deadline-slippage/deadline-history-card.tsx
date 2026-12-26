@@ -1,7 +1,7 @@
 import { getTranslations } from "next-intl/server";
 import { IconArrowRight, IconCalendarStats, IconInfoCircle } from "@tabler/icons-react";
 import { requireUser } from "@/lib/session";
-import { Card } from "@/components/ui-biib/Card";
+import { Disclosure } from "@/components/ui-biib/Disclosure";
 import { Status, type StatusTone } from "@/components/ui-biib/Status";
 import { UserAvatar } from "@/components/ui/user-avatar";
 import { formatDate, formatDateTime } from "@/lib/dates";
@@ -9,18 +9,17 @@ import { localizeName } from "@/lib/names";
 import { deltaDays as computeDelta, fmtDmy } from "@/lib/projects/slippage";
 import { DEADLINE_CHANGE_SOURCES } from "@/lib/db/tables/deadline-slippage";
 import { getProjectDeadlineHistory, type DeadlineHistoryItem } from "@/server/queries/slippage";
+import { Line } from "@/components/ui-biib/Line";
 
 export type DeadlineHistoryCardProps = { projectId: string; locale: string };
 
-/** Oxirgi N ta oʻzgarish doim koʻrinadi, qolganlari <details> ichida. */
-const VISIBLE = 5;
 const KNOWN_SOURCES = new Set<string>(DEADLINE_CHANGE_SOURCES);
 
 /**
  * Loyiha sahifasidagi "Muddat tarixi": bosqich muddatlarining har bir oʻzgarishi
  * (eski → yangi, farq, manba, sabab, muallif). Oʻzgarish boʻlmasa — hech narsa chizilmaydi.
  * Muddatlar maxfiy emas va summa koʻrsatilmaydi, shuning uchun loyihani ocha oladigan
- * har bir ichki xodim koʻradi. BIIB: oyna karta, xronologiya, Status (kapsula/pill emas).
+ * har bir ichki xodim koʻradi.
  */
 export async function DeadlineHistoryCard({ projectId, locale }: DeadlineHistoryCardProps) {
   const me = await requireUser();
@@ -30,8 +29,6 @@ export async function DeadlineHistoryCard({ projectId, locale }: DeadlineHistory
   if (changes.length === 0) return null;
 
   const t = await getTranslations({ locale, namespace: "staffX.deadlineSlippage" });
-  const visible = changes.slice(0, VISIBLE);
-  const older = changes.slice(VISIBLE);
 
   const item = (c: DeadlineHistoryItem, last: boolean) => {
     const delta = c.deltaDays ?? computeDelta(c.oldDeadline, c.newDeadline);
@@ -50,7 +47,7 @@ export async function DeadlineHistoryCard({ projectId, locale }: DeadlineHistory
         </span>
         <div className="min-w-0 flex-1 space-y-1.5 pt-0.5">
           <div className="flex flex-col gap-1 sm:flex-row sm:items-start sm:justify-between sm:gap-3">
-            <p className="min-w-0 break-words text-[0.9375rem] font-semibold leading-snug text-[var(--ink)] [overflow-wrap:anywhere]">
+            <p className="min-w-0 break-words text-sm font-semibold leading-snug text-[var(--ink)] [overflow-wrap:anywhere]">
               {c.stageName}
             </p>
             <time
@@ -82,8 +79,8 @@ export async function DeadlineHistoryCard({ projectId, locale }: DeadlineHistory
           )}
 
           <div className="flex min-w-0 items-center gap-2 t-small text-[var(--ink-3)]">
-            {c.byName && <UserAvatar name={author} avatarUrl={c.byAvatar} size="xs" clickable={false} className="size-6 text-[10px]" />}
-            <span className="min-w-0 truncate">{author}</span>
+            {c.byName && <UserAvatar name={author} avatarUrl={c.byAvatar} size="xs" clickable={false} className="size-6 text-xs" />}
+            <Line>{author}</Line>
           </div>
         </div>
       </li>
@@ -91,30 +88,14 @@ export async function DeadlineHistoryCard({ projectId, locale }: DeadlineHistory
   };
 
   return (
-    <Card bare className="px-5 py-5 sm:px-6 sm:py-6">
-      <div className="mb-4 flex items-center justify-between gap-3">
-        <h3 className="min-w-0 truncate font-[family-name:var(--font-ui)] text-[1.0625rem] font-bold tracking-tight text-[var(--ink)] sm:text-[1.1875rem]">
-          {t("historyTitle")}
-        </h3>
-        <span className="shrink-0 t-small tabular-nums text-[var(--ink-3)]">{t("changesCount", { count: changes.length })}</span>
-      </div>
-
-      <ol>{visible.map((c, i) => item(c, i === visible.length - 1 && older.length === 0))}</ol>
-      {older.length > 0 && (
-        <details className="group mt-1">
-          <summary className="cursor-pointer list-none py-2 t-small font-semibold text-[var(--tint)] hover:underline [&::-webkit-details-marker]:hidden">
-            {t("showAll", { count: older.length })}
-          </summary>
-          <ol className="pt-3">{older.map((c, i) => item(c, i === older.length - 1))}</ol>
-        </details>
-      )}
-
+    <Disclosure title={t("historyTitle")} icon={IconCalendarStats} count={changes.length}>
+      <ol>{changes.map((c, i) => item(c, i === changes.length - 1))}</ol>
       {trackingSince && (
-        <p className="mt-4 flex items-start gap-1.5 border-t border-[var(--line)] pt-3 t-small text-[var(--ink-3)]">
-          <IconInfoCircle className="mt-px size-3.5 shrink-0" aria-hidden />
-          <span className="min-w-0 break-words">{t("trackingSince", { date: formatDate(trackingSince, locale) })}</span>
+        <p className="mt-4 flex items-start gap-2 border-t border-[var(--line)] pt-3 t-small text-[var(--ink-3)]">
+          <IconInfoCircle className="mt-0.5 size-4 shrink-0" aria-hidden />
+          <Line>{t("trackingSince", { date: formatDate(trackingSince, locale) })}</Line>
         </p>
       )}
-    </Card>
+    </Disclosure>
   );
 }

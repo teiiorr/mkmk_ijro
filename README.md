@@ -35,7 +35,7 @@ pnpm dev
 | Логотип | `src/components/brand-logo.tsx`, иконка сайта `src/app/icon.svg` |
 | Бланк резолюции (фишка) | Положить `letterhead-logo.png` и `letterhead-address.png` в `public/fishka/`. Без них печатается название организации |
 | Должность того, кто подписывает резолюцию | `SIGNER_TITLE` в `src/lib/tasks/fishka.ts` |
-| Права | `OWNER_EMAILS`, `PROJECT_EDITOR_EMAILS`, `EMPLOYEES_SECTION_EMAILS`, `TASK_SUPERVISOR_EMAILS` в `.env` |
+| Права | `OWNER_EMAILS`, `PROJECT_EDITOR_EMAILS`, `EMPLOYEES_SECTION_EMAILS` в `.env` |
 | Кто может стать первым директором | `FIRST_DIRECTOR_EMAIL` в `.env`. На открытом сервере заполните обязательно |
 | Должности и роли | [USERS.md](./USERS.md), список `POSITIONS` в `src/lib/db/schema.ts` |
 | Виды проектов и этапы | `scripts/seed-stage-templates.ts`. Сейчас там кино, сериалы, анимация и телепередачи |

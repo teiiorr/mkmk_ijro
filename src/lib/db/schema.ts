@@ -249,6 +249,13 @@ export const projects = pgTable(
     statusOverride: varchar("status_override", { length: 20 }),
     /** Erkin matnli "joriy holat" (current state) — menejerlar yangilab turadigan qisqa izoh. */
     currentStatus: text("current_status"),
+    /** Asos: loyiha qaysi qaror, buyruq yoki bayon asosida işlab çiqarilmoqda. */
+    legalBasis: text("legal_basis"),
+    /** Loyiha böyiça boğlaniş telefoni (bir neçta bölsa, vergul bilan) va kimniki ekani. */
+    contactPhone: varchar("contact_phone", { length: 100 }),
+    contactNote: varchar("contact_note", { length: 255 }),
+    /** Mablağ manbai: 'state' yoki 'sponsor'. Null: davlat mablağı. */
+    fundingSource: varchar("funding_source", { length: 20 }),
     /**
      * Google Sheets sinxroni öz oxirgi marta yozgan qiymat. Sinxron faqat varaqdagi
      * matn ÖZGARGANda (bu ustundan farq qilganda) yozadi — şu tariqa ilova içida
@@ -315,6 +322,25 @@ export const projectStudios = pgTable(
     projectIdx: index("project_studios_project_idx").on(t.projectId),
     companyIdx: index("project_studios_company_idx").on(t.companyId),
   })
+);
+
+// ---------- 5.8d ijodiy jamoa ----------
+// Rejissyor, operator, montajçi va boşqalar. Ular platforma foydalanuvçisi bölmasligi mumkin,
+// şuning uçun ism erkin matn. Rollar röyxati: src/lib/projects/team-roles.ts.
+export const projectTeamMembers = pgTable(
+  "project_team_members",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    projectId: uuid("project_id")
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    role: varchar("role", { length: 40 }).notNull(),
+    fullName: varchar("full_name", { length: 255 }).notNull(),
+    phone: varchar("phone", { length: 50 }),
+    orderIndex: integer("order_index").default(0).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => ({ projectIdx: index("project_team_members_project_idx").on(t.projectId) })
 );
 
 // ---------- 5.9 milestones (bosqiçlar) ----------

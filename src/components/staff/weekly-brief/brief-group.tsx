@@ -1,6 +1,7 @@
 import * as React from "react";
-import { Rows } from "@/components/ui-biib/Rows";
+import { Rows, RowText } from "@/components/ui-biib/Rows";
 import { Status, type StatusTone } from "@/components/ui-biib/Status";
+import { Line } from "@/components/ui-biib/Line";
 
 /** Guruh signal rangi: faqat qaror talab qiladigan guruhlar (xavf/ogohlantirish) Status oladi. */
 export type GroupTone = "default" | "success" | "warning" | "danger";
@@ -40,17 +41,17 @@ export function BriefGroup<T>({
 
   return (
     <div className="min-w-0">
-      <div className="flex items-center justify-between gap-2 pb-1">
-        <h3 className="flex min-w-0 items-center gap-1.5 t-label text-[var(--ink-2)]">
-          {icon && <span className="shrink-0 text-[var(--ink-3)]">{icon}</span>}
-          <span className="min-w-0 break-words">{title}</span>
+      <div className="flex min-h-12 items-center justify-between gap-3">
+        <h3 className="flex min-w-0 items-center gap-2 t-h4">
+          {icon && <span className="shrink-0 text-[var(--accent-text)]">{icon}</span>}
+          <Line>{title}</Line>
         </h3>
         {countTone ? (
           <Status tone={countTone} className="shrink-0">
             {items.length}
           </Status>
         ) : (
-          <span className="shrink-0 t-micro tabular-nums text-[var(--ink-3)]">{items.length}</span>
+          <span className="shrink-0 tabular-nums text-[var(--ink-3)]">{items.length}</span>
         )}
       </div>
 
@@ -58,7 +59,7 @@ export function BriefGroup<T>({
 
       {rest.length > 0 && (
         <details className="group">
-          <summary className="cursor-pointer list-none py-2 t-small font-semibold text-[var(--tint)] hover:underline group-open:hidden">
+          <summary className="link flex min-h-12 cursor-pointer list-none items-center justify-end group-open:hidden">
             {moreLabel(rest.length)}
           </summary>
           <Rows>{rest.map((it, i) => <React.Fragment key={getKey(it, i + visible)}>{render(it)}</React.Fragment>)}</Rows>
@@ -68,23 +69,7 @@ export function BriefGroup<T>({
   );
 }
 
-/** Qator ichidagi kontent: chapda nom/izoh (qisqaradi), oʻngda meta. `<Row>` ichida ishlatiladi. */
-export function BriefRow({
-  primary,
-  secondary,
-  meta,
-}: {
-  primary: React.ReactNode;
-  secondary?: React.ReactNode;
-  meta?: React.ReactNode;
-}) {
-  return (
-    <>
-      <div className="min-w-0 flex-1">
-        <div className="truncate text-[0.9375rem] font-medium text-[var(--ink)]">{primary}</div>
-        {secondary != null && <div className="mt-0.5 truncate t-small text-[var(--ink-3)]">{secondary}</div>}
-      </div>
-      {meta != null && <div className="shrink-0 t-small tabular-nums text-[var(--ink-3)]">{meta}</div>}
-    </>
-  );
+/** Qator matni: nomi, ostida izohi, öngda son yoki sana. */
+export function BriefRow({ primary, secondary, meta }: { primary: string; secondary?: string; meta?: React.ReactNode }) {
+  return <RowText title={primary} sub={secondary} aside={meta} />;
 }

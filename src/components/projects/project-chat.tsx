@@ -1,33 +1,40 @@
 "use client";
-import { useTranslations, useLocale } from "next-intl";
-import { useConfirm } from "@/components/ui/confirm-dialog";
-import { useEffect, useRef, useState, useTransition, useCallback } from "react";
+import { useEffect, useOptimistic, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { postProjectMessage, editProjectMessage, deleteProjectMessage } from "@/server/actions/projects";
-import {
-  IconSend2 as Send,
-  IconPaperclip as Paperclip,
-  IconFileText as FileText,
-  IconDownload as Download,
-  IconX as X,
-  IconLoader2 as Loader,
-  IconArrowBackUp as Reply,
-  IconPencil as Pencil,
-  IconTrash as Trash,
-  IconCopy as Copy,
-  IconCheck as Check,
-  IconChecks as Checks,
-  IconMessages as Messages,
-} from "@tabler/icons-react";
-import { compressImage } from "@/lib/images/compress";
+import { useLocale, useTranslations } from "next-intl";
 import { toast } from "sonner";
-import { UserAvatar } from "@/components/ui/user-avatar";
+import {
+  IconArrowBackUp,
+  IconCheck,
+  IconChecks,
+  IconCopy,
+  IconDownload,
+  IconFileText,
+  IconMessages,
+  IconPaperclip,
+  IconPencil,
+  IconSend2,
+  IconTrash,
+  IconX,
+} from "@tabler/icons-react";
+import { EmptyState } from "@/components/empty-state";
+import { useConfirm } from "@/components/ui/confirm-dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { ImageLightbox } from "@/components/ui/image-lightbox";
 import { LiveRegion } from "@/components/ui/live-region";
-import { formatDate, formatTime, tashkentDayKey } from "@/lib/dates";
+import { UserAvatar } from "@/components/ui/user-avatar";
+import { Button } from "@/components/ui-biib/Button";
+import { INPUT_CLASS } from "@/components/ui-biib/Input";
+import { Line } from "@/components/ui-biib/Line";
+import { MENU_ITEM } from "@/components/ui-biib/menu";
+import { dayTitle, formatTime, tashkentDayKey } from "@/lib/dates";
+import { humanSize } from "@/lib/files/file-kind";
+import { compressImage } from "@/lib/images/compress";
+import { cn } from "@/lib/utils";
+import { deleteProjectMessage, editProjectMessage, postProjectMessage } from "@/server/actions/projects";
 
 type Attachment = { url: string; name: string; size: number; mimeType: string };
-type Msg = {
+export type ChatMessage = {
   id: string;
   content: string;
   createdAt: Date | string;
@@ -45,178 +52,139 @@ type Msg = {
   readByContractorAt?: Date | string | null;
 };
 
-function humanSize(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-}
+const isImage = (mimeType: string) => mimeType.startsWith("image/");
+const SWIPE_REPLY = 56;
 
-const isImage = (m: string) => m.startsWith("image/");
-// Sana va vaqt Toşkent böyiça, Intl'siz: server (UTC) va brauzer bir xil matn çiqaradi.
-function dateSeparator(d: Date | string, locale: string, today: string, yesterday: string): string {
-  const key = tashkentDayKey(d);
-  if (key === tashkentDayKey(new Date())) return today;
-  if (key === tashkentDayKey(new Date(Date.now() - 86_400_000))) return yesterday;
-  return formatDate(d, locale);
-}
-
-function timeOnly(d: Date | string): string {
-  return formatTime(d);
-}
-
-function shouldShowSeparator(current: Date | string, prev: Date | string | null): boolean {
-  if (!prev) return true;
-  return tashkentDayKey(current) !== tashkentDayKey(prev);
-}
-
-type Staged = { file: File; preview?: string };
-
-// Bitta xabar qatori: pufakçani çizadi hamda surib javob berish +
-// uzoq bosish / öng tugma bosish → amallar menyusini boşqaradi.
+/** Bitta xabar: bosilsa (yoki uzoq bosilsa) amallar oçiladi, çapga surilsa javob yoziladi. */
 function MessageRow({
-  m,
+  message: m,
   mine,
-  sameUser,
-  isOptimistic,
+  grouped,
+  sending,
   readOnly,
-  viewerIsContractor,
+  seen,
   onReply,
   onMenu,
   onOpenImage,
 }: {
-  m: Msg;
+  message: ChatMessage;
   mine: boolean;
-  sameUser: boolean;
-  isOptimistic: boolean;
+  /** Oldingi xabar ham şu odamniki: ismi va rasmi takrorlanmaydi. */
+  grouped: boolean;
+  sending: boolean;
   readOnly: boolean;
-  viewerIsContractor: boolean;
-  onReply: (m: Msg) => void;
-  onMenu: (m: Msg) => void;
+  /** Suhbatdoş köriganmi; maʼlumot bölmasa undefined. */
+  seen: boolean | undefined;
+  onReply: () => void;
+  onMenu: () => void;
   onOpenImage: (images: Attachment[], index: number) => void;
 }) {
-  const [dx, setDx] = useState(0);
-  const startX = useRef(0);
-  const startY = useRef(0);
-  const swiping = useRef(false);
-  const lp = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const atts = (m.attachments ?? []) as Attachment[];
-  const images = atts.filter((a) => isImage(a.mimeType));
+  const t = useTranslations("projects.chat");
+  const [shift, setShift] = useState(0);
+  const start = useRef<{ x: number; y: number; swiping: boolean } | null>(null);
+  const files = (m.attachments ?? []) as Attachment[];
+  const images = files.filter((a) => isImage(a.mimeType));
+  const faint = mine ? "opacity-75" : "text-[var(--ink-3)]";
 
-  const clearLp = () => { if (lp.current) { clearTimeout(lp.current); lp.current = null; } };
-
-  function onTouchStart(e: React.TouchEvent) {
-    if (isOptimistic) return;
-    startX.current = e.touches[0].clientX;
-    startY.current = e.touches[0].clientY;
-    swiping.current = false;
-    clearLp();
-    lp.current = setTimeout(() => { if (!swiping.current) onMenu(m); }, 480);
-  }
   function onTouchMove(e: React.TouchEvent) {
-    if (readOnly) return; // faqat öqiş rejimida javob berish uçun surish yöq
-    const ddx = e.touches[0].clientX - startX.current;
-    const ddy = e.touches[0].clientY - startY.current;
-    if (!swiping.current && Math.abs(ddx) > 8 && Math.abs(ddx) > Math.abs(ddy)) { swiping.current = true; clearLp(); }
-    if (swiping.current) setDx(Math.max(-88, Math.min(0, ddx))); // javob berish uçun çapga suring
+    if (!start.current || readOnly) return;
+    const dx = e.touches[0].clientX - start.current.x;
+    const dy = e.touches[0].clientY - start.current.y;
+    if (!start.current.swiping && Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy) * 1.5) start.current.swiping = true;
+    if (start.current.swiping) setShift(Math.max(-88, Math.min(0, dx)));
   }
   function onTouchEnd() {
-    clearLp();
-    if (!readOnly && dx <= -56 && !isOptimistic) onReply(m);
-    setDx(0);
+    if (shift <= -SWIPE_REPLY) onReply();
+    start.current = null;
+    setShift(0);
+  }
+  /** Havola yoki rasm bosilganda yoki matn belgilanganda amallar oçilmaydi. */
+  function onClick(e: React.MouseEvent) {
+    if (sending || (e.target as HTMLElement).closest("a, button") || window.getSelection()?.toString()) return;
+    onMenu();
   }
 
   return (
-    <div id={`m-${m.id}`} className={`relative ${sameUser ? "mt-0.5" : "mt-3"}`}>
-      {/* surish paytida namoyon böladigan javob belgisi */}
-      {dx < -8 && (
-        <span className="absolute right-2 top-1/2 grid size-8 -translate-y-1/2 place-items-center rounded-[var(--radius-control)] bg-[color-mix(in_oklab,var(--tint)_14%,transparent)] text-[var(--tint)]" style={{ opacity: Math.min(1, -dx / 56) }}>
-          <Reply className="size-4" />
+    <div id={`m-${m.id}`} className={cn("relative", grouped ? "mt-1" : "mt-4")}>
+      {shift < -8 && (
+        <span aria-hidden className="absolute right-2 top-1/2 -translate-y-1/2 text-[var(--accent-text)]" style={{ opacity: Math.min(1, -shift / SWIPE_REPLY) }}>
+          <IconArrowBackUp className="size-5" />
         </span>
       )}
       <div
-        onTouchStart={onTouchStart}
+        onTouchStart={(e) => {
+          if (!sending) start.current = { x: e.touches[0].clientX, y: e.touches[0].clientY, swiping: false };
+        }}
         onTouchMove={onTouchMove}
         onTouchEnd={onTouchEnd}
-        onContextMenu={(e) => { if (!isOptimistic) { e.preventDefault(); onMenu(m); } }}
-        style={{ transform: dx ? `translateX(${dx}px)` : undefined, transition: dx ? "none" : "transform 0.18s ease-out" }}
-        className={`flex items-end gap-1.5 sm:gap-2 ${mine ? "flex-row-reverse" : ""}`}
+        onTouchCancel={() => {
+          start.current = null;
+          setShift(0);
+        }}
+        style={{ transform: shift ? `translateX(${shift}px)` : undefined, transition: shift ? "none" : "transform 180ms ease-out", touchAction: "pan-y" }}
+        className={cn("flex items-end gap-2", mine && "flex-row-reverse")}
       >
-        {!mine && (
-          <div className="w-8 shrink-0 self-end sm:w-9">
-            {!sameUser && <UserAvatar name={m.userName} avatarUrl={m.userAvatarUrl} size="xs" clickable={false} />}
-          </div>
-        )}
-
-        <div className="min-w-[72px] max-w-[80%] sm:max-w-[70%]">
-          {!sameUser && !mine && <p className="mb-0.5 px-1 text-[0.6875rem] font-semibold text-[var(--ink-2)]">{m.userName}</p>}
+        {!mine && <span className="w-9 shrink-0">{!grouped && <UserAvatar name={m.userName} avatarUrl={m.userAvatarUrl} size="xs" clickable={false} />}</span>}
+        <div className="min-w-20 max-w-[82%] sm:max-w-[70%]">
+          {!grouped && !mine && <Line className="t-small mb-1 px-1 text-[var(--ink-2)]">{m.userName}</Line>}
           <div
-            className={
-              "rounded-[var(--radius-card)] px-3 py-1.5 text-sm leading-relaxed break-words sm:py-2 " +
-              (mine
-                ? "bg-[var(--tint)] text-[var(--on-tint)] " + (sameUser ? "rounded-tr-[var(--radius-s)]" : "rounded-br-[var(--radius-s)]")
-                : "bg-[var(--surface-2)] text-[var(--ink)] shadow-[var(--shadow-1)] " + (sameUser ? "rounded-tl-[var(--radius-s)]" : "rounded-bl-[var(--radius-s)]")) +
-              (isOptimistic ? " opacity-70" : "")
-            }
+            onClick={onClick}
+            onContextMenu={(e) => {
+              if (sending) return;
+              e.preventDefault();
+              onMenu();
+            }}
+            className={cn(
+              "chat-bubble cursor-pointer rounded-[var(--radius-card)] px-3.5 py-2.5 [overflow-wrap:anywhere]",
+              mine ? "rounded-br-[var(--radius-s)] bg-[var(--tint)] text-[var(--on-tint)]" : "rounded-bl-[var(--radius-s)] border border-[var(--line)] bg-[var(--surface)] text-[var(--ink)]",
+              sending && "opacity-70",
+            )}
           >
-            {/* iqtibos keltirilgan javob */}
-            {m.replyToId && (m.replyToContent != null) && (
+            {m.replyToId && m.replyToContent != null && (
               <button
                 type="button"
-                onClick={() => document.getElementById(`m-${m.replyToId}`)?.scrollIntoView({ behavior: "smooth", block: "center" })}
-                className={"mb-1 block w-full rounded-[var(--radius-s)] border-l-2 py-0.5 pl-2 pr-1 text-left " + (mine ? "border-[var(--on-tint)]/60 bg-[var(--on-tint)]/10" : "border-[var(--tint)] bg-[var(--surface)]")}
+                onClick={() => document.getElementById(`m-${m.replyToId}`)?.scrollIntoView({ behavior: "smooth", block: "nearest" })}
+                className="mb-1.5 block w-full rounded-[var(--radius-s)] border-l-2 border-current py-0.5 pl-2.5 text-left"
               >
-                <p className={"truncate text-[0.6875rem] font-semibold " + (mine ? "text-[var(--on-tint)]/90" : "text-[var(--ink-2)]")}>{m.replyToUserName ?? ""}</p>
-                <p className={"truncate text-[0.6875rem] " + (mine ? "text-[var(--on-tint)]/75" : "text-[var(--ink-3)]")}>{m.replyToContent || "…"}</p>
+                <Line className="t-small font-medium">{m.replyToUserName ?? ""}</Line>
+                <Line className={cn("t-small", faint)}>{m.replyToContent.trim() || "…"}</Line>
               </button>
             )}
-
-            {atts.length > 0 && (
-              <div className="mb-1 space-y-1.5">
-                {atts.map((a, j) =>
-                  isImage(a.mimeType) ? (
-                    // Yangi oynada emas, ilova içida oçiladi: Android ilovasida target=_blank umuman işlamaydi.
-                    <button key={j} type="button" onClick={() => onOpenImage(images, images.indexOf(a))} className="block rounded-[var(--radius-control)]">
-                      <img src={a.url} alt={a.name} className="max-h-40 rounded-[var(--radius-control)] object-cover sm:max-h-52" loading="lazy" />
-                    </button>
-                  ) : (
-                    <a key={j} href={a.url} download className={"flex items-center gap-2 rounded-[var(--radius-control)] px-2.5 py-2 transition-colors " + (mine ? "bg-[var(--on-tint)]/15 hover:bg-[var(--on-tint)]/25" : "bg-[var(--surface)] hover:bg-[var(--surface-3)]")}>
-                      <FileText className="size-5 shrink-0" />
-                      <div className="min-w-0 flex-1">
-                        <p className="truncate text-xs font-semibold">{a.name}</p>
-                        <p className={`text-[0.625rem] ${mine ? "text-[var(--on-tint)]/70" : "text-[var(--ink-3)]"}`}>{humanSize(a.size)}</p>
-                      </div>
-                      <Download className="size-4 shrink-0 opacity-60" />
-                    </a>
-                  )
-                )}
-              </div>
+            {files.map((a, i) =>
+              isImage(a.mimeType) ? (
+                <button key={i} type="button" onClick={() => onOpenImage(images, images.indexOf(a))} className="mb-1.5 block overflow-hidden rounded-[var(--radius-s)]">
+                  <img src={a.url} alt={a.name} loading="lazy" className="max-h-60 object-cover" />
+                </button>
+              ) : (
+                <a key={i} href={a.url} download className="mb-1.5 flex min-h-11 items-center gap-2.5">
+                  <IconFileText aria-hidden className="size-6 shrink-0" stroke={1.75} />
+                  <span className="min-w-0 flex-1">
+                    <Line className="font-medium">{a.name}</Line>
+                    <span className={cn("t-small block", faint)}>{humanSize(a.size)}</span>
+                  </span>
+                  <IconDownload aria-hidden className="size-5 shrink-0" stroke={1.75} />
+                </a>
+              ),
             )}
             {m.content.trim() && <p className="whitespace-pre-wrap">{m.content}</p>}
-            <p className={`mt-0.5 flex items-center justify-end gap-1 text-[0.625rem] leading-none ${mine ? "text-[var(--on-tint)]/60" : "text-[var(--ink-3)]"}`}>
-              <span>{m.editedAt ? "✎ " : ""}{isOptimistic ? "..." : timeOnly(m.createdAt)}</span>
-              {/* Telegram uslubidagi tasdiq — faqat öz xabarlarimda, manba öqiş ma'lumotini bergan bölsa */}
-              {mine && !isOptimistic && (m.readByCuratorAt !== undefined || m.readByContractorAt !== undefined) && (
-                (viewerIsContractor ? !!m.readByCuratorAt : !!m.readByContractorAt)
-                  ? <Checks className="size-3.5 shrink-0 text-[var(--info)]" aria-label="koʻrildi" />
-                  : <Check className="size-3 shrink-0 text-[var(--on-tint)]/55" aria-label="yuborildi" />
-              )}
+            <p className={cn("t-small mt-0.5 flex items-center justify-end gap-1 tabular-nums", faint)}>
+              {[m.editedAt && t("edited"), sending ? "…" : formatTime(m.createdAt)].filter(Boolean).join(", ")}
+              {mine && !sending && seen !== undefined && (seen ? <IconChecks className="size-4" role="img" aria-label={t("seen")} /> : <IconCheck className="size-4" role="img" aria-label={t("sent")} />)}
             </p>
           </div>
         </div>
-
-        {mine && <div className="w-8 shrink-0 sm:w-9" />}
       </div>
     </div>
   );
 }
 
+/** Loyiha suhbati: xabarlar, fayl biriktiriş, javob, tahrir va öçiriş. */
 export function ProjectChat({
   projectId,
   stageId,
   messages,
   currentUserId,
   currentUserName,
-  currentUserAvatar,
   maxBytes = 104857600,
   fill = false,
   readOnly = false,
@@ -225,17 +193,15 @@ export function ProjectChat({
 }: {
   projectId: string;
   stageId?: string | null;
-  messages: Msg[];
+  messages: ChatMessage[];
   currentUserId: string;
   currentUserName?: string;
-  currentUserAvatar?: string | null;
   maxBytes?: number;
+  /** Ota elementni töldiradi (töliq ekranli suhbat); aks holda belgilangan balandlikdagi blok. */
   fill?: boolean;
-  /** Faqat öqiş: kiritiş maydoni, javob/tahrir/öçiriş berkitiladi (nusxa olish qoladi). */
   readOnly?: boolean;
-  /** Egasi/muharrir — istalgan xabarni öçira oladi (nafaqat özinikini). */
+  /** Istalgan xabarni öçira oladi (nafaqat özinikini). */
   canModerate?: boolean;
-  /** Köruvçi studiyami (kontragent)? Tasdiq belgisi (bir/ikki quş) uçun kerak. */
   viewerIsContractor?: boolean;
 }) {
   const t = useTranslations();
@@ -244,309 +210,264 @@ export function ProjectChat({
   const confirm = useConfirm();
   const [, start] = useTransition();
   const [text, setText] = useState("");
-  const [staged, setStaged] = useState<Staged | null>(null);
+  const [staged, setStaged] = useState<{ file: File; preview?: string } | null>(null);
   const [uploading, setUploading] = useState(false);
-  const [optimistic, setOptimistic] = useState<Msg[]>([]);
-  const [replyTo, setReplyTo] = useState<Msg | null>(null);
-  const [editing, setEditing] = useState<Msg | null>(null);
-  const [menuFor, setMenuFor] = useState<Msg | null>(null);
+  // Yuborilayotgan xabar darhol körinadi; server javobi kelgaç öz-özidan haqiqiysiga almaşadi.
+  const [all, addDraft] = useOptimistic(messages, (list, draft: ChatMessage) => [...list, draft]);
+  const [replyTo, setReplyTo] = useState<ChatMessage | null>(null);
+  const [editing, setEditing] = useState<ChatMessage | null>(null);
+  const [menuFor, setMenuFor] = useState<ChatMessage | null>(null);
   const [viewer, setViewer] = useState<{ images: Attachment[]; index: number } | null>(null);
-  const endRef = useRef<HTMLDivElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
 
-  const allMessages = [...messages, ...optimistic.filter(o => !messages.some(m => m.content === o.content && m.userId === o.userId && Math.abs(new Date(m.createdAt).getTime() - new Date(o.createdAt).getTime()) < 5000))];
-
-  useEffect(() => { endRef.current?.scrollIntoView({ behavior: "instant" }); }, [allMessages.length]);
-  useEffect(() => { if (messages.length > 0 && optimistic.length > 0) setOptimistic([]); }, [messages.length, optimistic.length]);
+  // Faqat suhbat oynasi suriladi, sahifa öz joyida qoladi.
+  useEffect(() => {
+    const list = listRef.current;
+    if (list) list.scrollTop = list.scrollHeight;
+  }, [all.length]);
+  // Klaviatura oçilsa yoki yozuv maydoni ösa, röyxat qisqaradi: pastdagi xabar körinib qolsin.
+  useEffect(() => {
+    const list = listRef.current;
+    if (!list) return;
+    let below = 0;
+    const remember = () => { below = list.scrollHeight - list.scrollTop - list.clientHeight; };
+    const sizes = new ResizeObserver(() => { list.scrollTop = list.scrollHeight - list.clientHeight - below; });
+    remember();
+    list.addEventListener("scroll", remember, { passive: true });
+    sizes.observe(list);
+    return () => {
+      list.removeEventListener("scroll", remember);
+      sizes.disconnect();
+    };
+  }, []);
   useEffect(() => () => { if (staged?.preview) URL.revokeObjectURL(staged.preview); }, [staged]);
 
+  const focusInput = () => setTimeout(() => inputRef.current?.focus(), 0);
+  const startReply = (m: ChatMessage) => { setReplyTo(m); setEditing(null); setMenuFor(null); focusInput(); };
+  const startEdit = (m: ChatMessage) => { setEditing(m); setReplyTo(null); setText(m.content); setMenuFor(null); focusInput(); };
+  const cancelCompose = () => { if (editing) setText(""); setReplyTo(null); setEditing(null); };
+
   async function onFileSelect(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
+    let file = e.target.files?.[0];
     if (!file) return;
     e.target.value = "";
-    let finalFile = file;
-    if (file.type.startsWith("image/")) {
-      try { const r = await compressImage(file); finalFile = r.file; } catch { /* aslini qoldiramiz */ }
+    if (isImage(file.type)) {
+      try {
+        file = (await compressImage(file)).file;
+      } catch {
+        /* siqib bölmasa asli yuboriladi */
+      }
     }
-    if (finalFile.size > maxBytes) { toast.error(t("projects.chat.fileTooLarge")); return; }
-    const preview = finalFile.type.startsWith("image/") ? URL.createObjectURL(finalFile) : undefined;
-    setStaged({ file: finalFile, preview });
-  }
-  function clearFile() { if (staged?.preview) URL.revokeObjectURL(staged.preview); setStaged(null); }
-
-  async function uploadFile(file: File): Promise<Attachment | null> {
-    const qs = new URLSearchParams({ projectId, name: file.name });
-    const res = await fetch(`/api/files/chat-attachments?${qs}`, { method: "POST", headers: { "content-type": file.type || "application/octet-stream" }, body: file });
-    if (!res.ok) return null;
-    return res.json();
+    if (file.size > maxBytes) return void toast.error(t("projects.chat.fileTooLarge"));
+    setStaged({ file, preview: isImage(file.type) ? URL.createObjectURL(file) : undefined });
   }
 
-  function startEdit(m: Msg) { setEditing(m); setReplyTo(null); setText(m.content); setMenuFor(null); setTimeout(() => inputRef.current?.focus(), 0); }
-  function startReply(m: Msg) { setReplyTo(m); setEditing(null); setMenuFor(null); setTimeout(() => inputRef.current?.focus(), 0); }
-  function cancelCompose() { setReplyTo(null); setEditing(null); setText(""); }
+  async function upload(file: File): Promise<Attachment | null> {
+    try {
+      const res = await fetch(`/api/files/chat-attachments?${new URLSearchParams({ projectId, name: file.name })}`, {
+        method: "POST",
+        headers: { "content-type": file.type || "application/octet-stream" },
+        body: file,
+      });
+      return res.ok ? await res.json() : null;
+    } catch {
+      return null;
+    }
+  }
 
-  const send = useCallback(async () => {
-    // Tahrirlash rejimi
+  async function send() {
+    const content = text.trim();
     if (editing) {
-      const val = text.trim();
-      if (!val) return;
-      const id = editing.id;
-      setEditing(null); setText("");
-      try { await editProjectMessage(id, val); router.refresh(); }
-      catch { toast.error(t("projects.chat.sendError")); }
+      if (!content) return;
+      const { id } = editing;
+      setEditing(null);
+      setText("");
+      try {
+        await editProjectMessage(id, content);
+        router.refresh();
+      } catch {
+        toast.error(t("projects.chat.sendError"));
+      }
       return;
     }
+    if (!content && !staged) return;
 
-    const hasText = text.trim().length > 0;
-    const hasFile = !!staged;
-    if (!hasText && !hasFile) return;
-    const msgText = text.trim() || " ";
-    const currentReply = replyTo;
-
-    const optimisticMsg: Msg = {
-      id: `optimistic-${Date.now()}`,
-      content: msgText,
-      createdAt: new Date(),
-      userId: currentUserId,
-      userName: currentUserName ?? "",
-      userAvatarUrl: currentUserAvatar,
-      attachments: [],
-      replyToId: currentReply?.id ?? null,
-      replyToContent: currentReply?.content ?? null,
-      replyToUserName: currentReply?.userName ?? null,
-    };
-    setOptimistic(prev => [...prev, optimisticMsg]);
-    setText("");
-    setReplyTo(null);
-    inputRef.current?.focus();
-
+    // Fayl yuklanmasa matn ham, fayl ham joyida qoladi: qayta yuboriş mumkin.
     let attachments: Attachment[] | undefined;
     if (staged) {
       setUploading(true);
-      const att = await uploadFile(staged.file);
+      const attachment = await upload(staged.file);
       setUploading(false);
-      if (!att) { toast.error(t("projects.chat.uploadError")); setOptimistic(prev => prev.filter(m => m.id !== optimisticMsg.id)); return; }
-      attachments = [att];
-      clearFile();
+      if (!attachment) return void toast.error(t("projects.chat.uploadError"));
+      attachments = [attachment];
+      setStaged(null);
     }
-
+    const draft: ChatMessage = {
+      id: `optimistic-${Date.now()}`,
+      content: content || " ",
+      createdAt: new Date(),
+      userId: currentUserId,
+      userName: currentUserName ?? "",
+      attachments: attachments ?? [],
+      replyToId: replyTo?.id ?? null,
+      replyToContent: replyTo?.content ?? null,
+      replyToUserName: replyTo?.userName ?? null,
+    };
+    setText("");
+    setReplyTo(null);
+    inputRef.current?.focus();
     start(async () => {
+      addDraft(draft);
       try {
-        await postProjectMessage({ projectId, ...(stageId ? { stageId } : {}), content: msgText, attachments, replyToId: currentReply?.id ?? null });
+        await postProjectMessage({ projectId, ...(stageId ? { stageId } : {}), content: draft.content, attachments, replyToId: draft.replyToId });
       } catch {
-        setOptimistic(prev => prev.filter(m => m.id !== optimisticMsg.id));
+        setText((current) => current || content);
         toast.error(t("projects.chat.sendError"));
       }
     });
-  }, [editing, text, staged, replyTo, currentUserId, currentUserName, currentUserAvatar, projectId, stageId, t, router]);
-
-  function onKeyDown(e: React.KeyboardEvent<HTMLTextAreaElement>) {
-    if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); if (!uploading) send(); }
-    if (e.key === "Escape") cancelCompose();
   }
 
-  async function doDelete(m: Msg) {
+  async function remove(m: ChatMessage) {
     setMenuFor(null);
-    if (!(await confirm({ description: t("projects.chat.deletePrompt"), tone: "danger" }))) return;
-    try { await deleteProjectMessage(m.id); router.refresh(); }
-    catch { toast.error(t("projects.chat.sendError")); }
+    if (!(await confirm({ title: t("projects.chat.deletePrompt"), confirmLabel: t("common.delete"), tone: "danger" }))) return;
+    try {
+      await deleteProjectMessage(m.id);
+      router.refresh();
+    } catch {
+      toast.error(t("common.error"));
+    }
   }
-  async function doCopy(m: Msg) {
+  async function copy(m: ChatMessage) {
     setMenuFor(null);
-    try { await navigator.clipboard.writeText(m.content); toast.success(t("projects.chat.copied")); } catch { /* e'tiborsiz qoldiramiz */ }
+    try {
+      await navigator.clipboard.writeText(m.content);
+      toast.success(t("projects.chat.copied"));
+    } catch {
+      toast.error(t("common.error"));
+    }
   }
 
-  const composing = replyTo || editing;
+  const quoted = editing ?? replyTo;
+  const words = { today: t("common.today"), yesterday: t("common.yesterday") };
 
   return (
-    <div
-      className={fill ? "flex h-full min-h-0 flex-col overflow-hidden bg-[var(--surface)]" : "flex flex-col rounded-[var(--radius-card)] border border-[var(--line)] bg-[var(--surface)] overflow-hidden"}
-      style={fill ? undefined : { height: "min(560px, 50dvh)", maxHeight: "560px" }}
-    >
-      <div className="flex-1 overflow-y-auto overscroll-contain px-2.5 py-3 sm:px-4">
-        {allMessages.length === 0 && (
-          <div className="flex h-full flex-col items-center justify-center gap-3 px-6 text-center">
-            <div className="grid size-14 place-items-center rounded-[var(--radius-card)] bg-[var(--surface-2)] text-[var(--ink-3)]">
-              <Messages className="size-7" />
-            </div>
-            <p className="text-sm text-[var(--ink-3)]">{t("projects.chat.noMessages")}</p>
+    <div className={cn("flex flex-col overflow-hidden", fill ? "h-full min-h-0" : "h-[min(32rem,70dvh)] rounded-[var(--radius-card)] border border-[var(--line)] bg-[var(--surface)]")}>
+      <div ref={listRef} className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-3 sm:px-5">
+        {all.length === 0 && (
+          <div className="grid h-full place-items-center">
+            <EmptyState compact icon={IconMessages} title={t("projects.chat.noMessages")} />
           </div>
         )}
-        {allMessages.map((m, i) => {
-          const prev = i > 0 ? allMessages[i - 1] : null;
-          const showDate = shouldShowSeparator(m.createdAt, prev?.createdAt ?? null);
-          const sameUser = prev?.userId === m.userId && !showDate;
+        {all.map((m, i) => {
+          const prev = all[i - 1];
+          const day = tashkentDayKey(m.createdAt);
+          const newDay = !prev || tashkentDayKey(prev.createdAt) !== day;
           return (
             <div key={m.id}>
-              {showDate && (
-                <div className="flex justify-center py-2.5">
-                  <span className="inline-flex items-center rounded-[var(--radius-s)] bg-[var(--surface-2)] px-3 py-1 text-[0.6875rem] font-semibold text-[var(--ink-3)]">
-                    {dateSeparator(m.createdAt, locale, locale === "ru" ? "Сегодня" : locale === "uz-cyrl" ? "Бугун" : "Bugun", locale === "ru" ? "Вчера" : locale === "uz-cyrl" ? "Кеча" : locale === "oz" ? "Keça" : "Kecha")}
-                  </span>
-                </div>
-              )}
+              {newDay && <p className="t-small pt-4 text-center text-[var(--ink-3)]">{dayTitle(day, words, locale)}</p>}
               <MessageRow
-                m={m}
+                message={m}
                 mine={m.userId === currentUserId}
-                sameUser={sameUser}
-                isOptimistic={m.id.startsWith("optimistic-")}
+                grouped={!newDay && prev.userId === m.userId}
+                sending={m.id.startsWith("optimistic-")}
                 readOnly={readOnly}
-                viewerIsContractor={viewerIsContractor}
-                onReply={startReply}
-                onMenu={setMenuFor}
+                seen={m.readByCuratorAt === undefined && m.readByContractorAt === undefined ? undefined : !!(viewerIsContractor ? m.readByCuratorAt : m.readByContractorAt)}
+                onReply={() => startReply(m)}
+                onMenu={() => setMenuFor(m)}
                 onOpenImage={(images, index) => setViewer({ images, index })}
               />
             </div>
           );
         })}
-        <div ref={endRef} />
       </div>
 
-      {/* Yuklaşga tayyorlangan faylni oldindan köriş */}
-      {staged && (
-        <div className="mx-2 mb-1 flex items-center gap-2 rounded-[var(--radius-control)] border border-[var(--line)] bg-[var(--surface-2)] px-3 py-2 sm:mx-4">
-          {staged.preview ? (
-            <img src={staged.preview} alt="" className="size-10 rounded-[var(--radius-s)] object-cover" />
-          ) : (
-            <div className="grid size-10 place-items-center rounded-[var(--radius-s)] bg-[color-mix(in_oklab,var(--tint)_14%,transparent)] text-[var(--tint)]"><FileText className="size-5" /></div>
-          )}
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-medium text-[var(--ink)]">{staged.file.name}</p>
-            <p className="text-xs text-[var(--ink-3)]">{humanSize(staged.file.size)}</p>
+      <div className={cn("shrink-0 border-t border-[var(--line)] bg-[var(--surface)] px-2 py-2 sm:px-4", fill && "pb-[max(0.5rem,env(safe-area-inset-bottom))]")}>
+        {staged && (
+          <div className="mb-2 flex items-center gap-3 pl-2">
+            {staged.preview ? <img src={staged.preview} alt="" className="size-11 rounded-[var(--radius-s)] object-cover" /> : <IconFileText aria-hidden className="size-6 shrink-0 text-[var(--accent-text)]" stroke={1.75} />}
+            <span className="min-w-0 flex-1">
+              <Line className="font-medium text-[var(--ink)]">{staged.file.name}</Line>
+              <span className="t-small block text-[var(--ink-3)]">{humanSize(staged.file.size)}</span>
+            </span>
+            <Button iconOnly variant="ghost" icon={IconX} aria-label={t("tasks.attachments.remove")} disabled={uploading} onClick={() => setStaged(null)} />
           </div>
-          <button onClick={clearFile} className="grid size-8 shrink-0 place-items-center rounded-[var(--radius-control)] transition-colors hover:bg-[var(--surface-3)] active:scale-95"><X className="size-4 text-[var(--ink-3)]" /></button>
-        </div>
-      )}
-
-      {/* Javob / tahrirlash konteksti paneli */}
-      {composing && (
-        <div className="mx-2 mb-1 flex items-center gap-2 rounded-[var(--radius-control)] border-l-2 border-[var(--tint)] bg-[var(--surface-2)] px-3 py-2 sm:mx-4">
-          {editing ? <Pencil className="size-4 shrink-0 text-[var(--tint)]" /> : <Reply className="size-4 shrink-0 text-[var(--tint)]" />}
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-[0.6875rem] font-semibold text-[var(--tint)]">{editing ? t("projects.chat.editing") : (replyTo?.userName ?? t("projects.chat.reply"))}</p>
-            <p className="truncate text-xs text-[var(--ink-3)]">{(editing ?? replyTo)?.content || "…"}</p>
+        )}
+        {quoted && (
+          <div className="mb-2 flex items-center gap-3 pl-2">
+            {editing ? <IconPencil aria-hidden className="size-6 shrink-0 text-[var(--accent-text)]" stroke={1.75} /> : <IconArrowBackUp aria-hidden className="size-6 shrink-0 text-[var(--accent-text)]" stroke={1.75} />}
+            <span className="min-w-0 flex-1">
+              <Line className="t-small font-medium text-[var(--ink)]">{editing ? t("projects.chat.editing") : quoted.userName}</Line>
+              <Line className="t-small text-[var(--ink-2)]">{quoted.content.trim() || "…"}</Line>
+            </span>
+            <Button iconOnly variant="ghost" icon={IconX} aria-label={t("common.cancel")} onClick={cancelCompose} />
           </div>
-          <button onClick={cancelCompose} className="grid size-8 shrink-0 place-items-center rounded-[var(--radius-control)] transition-colors hover:bg-[var(--surface-3)] active:scale-95"><X className="size-4 text-[var(--ink-3)]" /></button>
-        </div>
-      )}
-
-      {/* Kiritiş maydoni — faqat öqiş rejimida körsatilmaydi */}
-      {readOnly ? (
-        <div className={`border-t border-[var(--line)] px-3 py-2.5 text-center text-xs font-medium text-[var(--ink-3)] ${fill ? "glass-strong pb-[max(0.5rem,env(safe-area-inset-bottom))]" : "bg-[var(--surface)]"}`}>
-          {t("conversation.readOnly")}
-        </div>
-      ) : (
-        <div className={`border-t border-[var(--line)] px-2 py-2 sm:px-3 sm:py-2.5 ${fill ? "glass-strong pb-[max(0.5rem,env(safe-area-inset-bottom))]" : "bg-[var(--surface)]"}`}>
-          <div className="flex items-end gap-1.5 sm:gap-2">
+        )}
+        {readOnly ? (
+          <p className="py-2 text-center text-[var(--ink-2)]">{t("conversation.readOnly")}</p>
+        ) : (
+          <div className="flex items-end gap-1.5">
             <input ref={fileRef} type="file" className="hidden" onChange={onFileSelect} />
-            {!editing && (
-              <button type="button" onClick={() => fileRef.current?.click()} disabled={uploading} className="grid size-11 shrink-0 place-items-center rounded-[var(--radius-control)] text-[var(--ink-2)] transition-colors hover:bg-[var(--surface-2)] hover:text-[var(--ink)] active:scale-95 disabled:opacity-50">
-                <Paperclip className="size-5" />
-              </button>
-            )}
+            {!editing && <Button iconOnly variant="ghost" icon={IconPaperclip} aria-label={t("projects.chat.attach")} disabled={uploading} onClick={() => fileRef.current?.click()} />}
             <textarea
               ref={inputRef}
               value={text}
               onChange={(e) => setText(e.target.value)}
-              onKeyDown={onKeyDown}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+                  e.preventDefault();
+                  if (!uploading) void send();
+                }
+                if (e.key === "Escape") cancelCompose();
+              }}
+              aria-label={t("projects.chat.placeholder")}
               placeholder={t("projects.chat.placeholder")}
               rows={1}
-              className="max-h-28 min-h-[2.75rem] flex-1 resize-none rounded-[var(--radius-control)] border border-[var(--line)] bg-[var(--surface-2)] px-3.5 py-2.5 text-sm leading-snug text-[var(--ink)] placeholder:text-[var(--ink-3)] transition-colors focus:border-[var(--tint)] focus:outline-none"
-              style={{ fieldSizing: "content" } as React.CSSProperties}
+              maxLength={5000}
+              className={cn(INPUT_CLASS, "max-h-32 min-h-12 flex-1 resize-none px-4 py-3 [field-sizing:content]")}
             />
-            <button type="button" onClick={send} disabled={uploading || (!text.trim() && !staged)} aria-label="→" className="grid size-11 shrink-0 place-items-center rounded-[var(--radius-control)] bg-[var(--tint)] text-[var(--on-tint)] transition-all hover:bg-[var(--tint-hover)] active:scale-95 disabled:opacity-40">
-              {uploading ? <Loader className="size-5 animate-spin" /> : <Send className="size-5" />}
-            </button>
+            <Button iconOnly icon={IconSend2} aria-label={t("common.send")} loading={uploading} disabled={!text.trim() && !staged} onClick={() => void send()} />
           </div>
-        </div>
-      )}
+        )}
+      </div>
 
-      {/* Xabar amallari menyusi (pastki panel) */}
-      {menuFor && (
-        <ActionSheet label={t("common.actions")} onClose={() => setMenuFor(null)}>
-          {!readOnly && (
-            <MenuItem icon={<Reply className="size-5" />} label={t("projects.chat.reply")} onClick={() => startReply(menuFor)} />
-          )}
-          <MenuItem icon={<Copy className="size-5" />} label={t("projects.chat.copy")} onClick={() => doCopy(menuFor)} />
-          {!readOnly && menuFor.userId === currentUserId && (
-            <MenuItem icon={<Pencil className="size-5" />} label={t("projects.chat.edit")} onClick={() => startEdit(menuFor)} />
-          )}
-          {!readOnly && (menuFor.userId === currentUserId || canModerate) && (
-            <MenuItem icon={<Trash className="size-5" />} label={t("projects.chat.delete")} danger onClick={() => doDelete(menuFor)} />
-          )}
-        </ActionSheet>
-      )}
+      <Dialog open={!!menuFor} onOpenChange={(open) => !open && setMenuFor(null)}>
+        {menuFor && (
+          <DialogContent className="sm:max-w-sm" aria-describedby={undefined}>
+            <DialogHeader>
+              <DialogTitle>{t("common.actions")}</DialogTitle>
+            </DialogHeader>
+            <div className="-mx-2 flex flex-col">
+              {!readOnly && (
+                <button type="button" className={MENU_ITEM} onClick={() => startReply(menuFor)}>
+                  <IconArrowBackUp className="size-5 text-[var(--ink-3)]" />
+                  {t("projects.chat.reply")}
+                </button>
+              )}
+              <button type="button" className={MENU_ITEM} onClick={() => void copy(menuFor)}>
+                <IconCopy className="size-5 text-[var(--ink-3)]" />
+                {t("projects.chat.copy")}
+              </button>
+              {!readOnly && menuFor.userId === currentUserId && (
+                <button type="button" className={MENU_ITEM} onClick={() => startEdit(menuFor)}>
+                  <IconPencil className="size-5 text-[var(--ink-3)]" />
+                  {t("projects.chat.edit")}
+                </button>
+              )}
+              {!readOnly && (menuFor.userId === currentUserId || canModerate) && (
+                <button type="button" className={cn(MENU_ITEM, "text-[var(--danger)]")} onClick={() => void remove(menuFor)}>
+                  <IconTrash className="size-5" />
+                  {t("projects.chat.delete")}
+                </button>
+              )}
+            </div>
+          </DialogContent>
+        )}
+      </Dialog>
 
-      {viewer && (
-        <ImageLightbox
-          images={viewer.images}
-          index={viewer.index}
-          onClose={() => setViewer(null)}
-          onNavigate={(index) => setViewer((v) => (v ? { ...v, index } : v))}
-        />
-      )}
-
-      {/* Fayl yuklanayotganini ekran oʻquvchisiga eʼlon qilamiz (spinner faqat vizual). */}
+      {viewer && <ImageLightbox images={viewer.images} index={viewer.index} onClose={() => setViewer(null)} onNavigate={(index) => setViewer((v) => v && { ...v, index })} />}
       <LiveRegion>{uploading ? t("common.loading") : ""}</LiveRegion>
     </div>
-  );
-}
-
-/**
- * Pastki varaq koʻrinishidagi amallar menyusi — uzoq bosish / oʻng tugma bilan ochiladi.
- * To'liq klaviatura + ekran oʻquvchisi: role="menu", fokus boshqaruvi (ochilganda birinchi
- * bandga, yopilganda avvalgi elementga qaytadi), Escape, oʻq tugmalari va Tab tuzogʻi.
- */
-function ActionSheet({ label, onClose, children }: { label: string; onClose: () => void; children: React.ReactNode }) {
-  const sheetRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    const prev = document.activeElement as HTMLElement | null;
-    const items = sheetRef.current?.querySelectorAll<HTMLElement>('[role="menuitem"]');
-    items?.[0]?.focus();
-    return () => { prev?.focus?.(); };
-  }, []);
-
-  function onKeyDown(e: React.KeyboardEvent<HTMLDivElement>) {
-    const items = Array.from(sheetRef.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? []);
-    if (!items.length) return;
-    const idx = items.indexOf(document.activeElement as HTMLElement);
-    if (e.key === "Escape") { e.preventDefault(); onClose(); }
-    else if (e.key === "ArrowDown" || (e.key === "Tab" && !e.shiftKey)) { e.preventDefault(); items[(idx + 1) % items.length].focus(); }
-    else if (e.key === "ArrowUp" || (e.key === "Tab" && e.shiftKey)) { e.preventDefault(); items[(idx - 1 + items.length) % items.length].focus(); }
-    else if (e.key === "Home") { e.preventDefault(); items[0].focus(); }
-    else if (e.key === "End") { e.preventDefault(); items[items.length - 1].focus(); }
-  }
-
-  return (
-    <>
-      <div className="fixed inset-0 z-[60] bg-black/40" onClick={onClose} aria-hidden />
-      <div
-        ref={sheetRef}
-        role="menu"
-        aria-label={label}
-        aria-orientation="vertical"
-        onKeyDown={onKeyDown}
-        className="fixed inset-x-0 bottom-0 z-[60] rounded-t-[var(--radius-panel)] glass-strong p-2 pb-[max(0.75rem,env(safe-area-inset-bottom))]"
-      >
-        <div className="mx-auto max-w-md space-y-1">{children}</div>
-      </div>
-    </>
-  );
-}
-
-function MenuItem({ icon, label, onClick, danger }: { icon: React.ReactNode; label: string; onClick: () => void; danger?: boolean }) {
-  return (
-    <button
-      type="button"
-      role="menuitem"
-      tabIndex={-1}
-      onClick={onClick}
-      className={`flex w-full items-center gap-3 rounded-[var(--radius-control)] px-4 py-3 text-[0.9375rem] font-semibold transition-colors active:scale-[0.99] ${danger ? "text-[var(--danger)] hover:bg-[var(--danger-soft)]" : "text-[var(--ink)] hover:bg-[var(--surface-2)]"}`}
-    >
-      {icon}
-      {label}
-    </button>
   );
 }

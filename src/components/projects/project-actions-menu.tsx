@@ -1,132 +1,85 @@
 "use client";
-import { useState, useTransition } from "react";
+
+import { useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
+import { toast } from "sonner";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
-import { IconDots as MoreHorizontal, IconPencil as Pencil, IconPlayerPause as Pause, IconPlayerPlay as Play, IconPlayerPlay as PlayCircle, IconRotate as RotateCcw, IconTrash as Trash2, IconLoader2 as Loader2 } from "@tabler/icons-react";
-import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogClose } from "@/components/ui/dialog";
-import { EditProjectDialog } from "@/components/projects/edit-project-dialog";
-import { setProjectOnHold, setProjectInProgress, deleteProject } from "@/server/actions/projects";
+import { IconDotsVertical, IconPlayerPause, IconPlayerPlay, IconRotate, IconTrash } from "@tabler/icons-react";
+import { useConfirm } from "@/components/ui/confirm-dialog";
+import { Button } from "@/components/ui-biib/Button";
+import { MENU_ITEM } from "@/components/ui-biib/menu";
+import { deleteProject, setProjectInProgress, setProjectOnHold } from "@/server/actions/projects";
 
-type Project = React.ComponentProps<typeof EditProjectDialog>["project"];
-
-const itemClass =
-  "flex w-full cursor-pointer select-none items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm font-medium outline-none transition-colors data-[highlighted]:bg-[var(--surface-2)]";
-
-/**
- * Loyihani boşqarish amallarining barchasi uchun bitta ixcham "⋯" menyu — bir-biriga
- * mos kelmaydigan tugmalar uyumi örniga sarlavha desktopda ham, mobilda ham toza turadi.
- */
+/** Loyihaning kam işlatiladigan amallari. Tahrirlaş alohida tugmada. */
 export function ProjectActionsMenu({
-  project,
-  curators,
-  canManage,
-  canDelete,
-  showInProgress,
+  projectId,
   onHold,
   inProgress,
+  showInProgress,
+  canDelete,
 }: {
-  project: Project;
-  curators: { id: string; fullName: string; avatarUrl?: string | null }[];
-  canManage: boolean;
-  canDelete: boolean;
-  showInProgress: boolean;
+  projectId: string;
   onHold: boolean;
   inProgress: boolean;
+  showInProgress: boolean;
+  canDelete: boolean;
 }) {
   const t = useTranslations();
   const router = useRouter();
+  const confirm = useConfirm();
   const [pending, start] = useTransition();
-  const [editOpen, setEditOpen] = useState(false);
-  const [confirmOpen, setConfirmOpen] = useState(false);
 
-  function togglePause() {
-    start(() => setProjectOnHold(project.id, !onHold).catch(() => {}));
-  }
-  function toggleInProgress() {
-    start(() => setProjectInProgress(project.id, !inProgress).catch(() => {}));
-  }
-  function onDelete() {
+  const run = (action: () => Promise<unknown>) =>
     start(async () => {
       try {
-        await deleteProject(project.id);
+        await action();
+        toast.success(t("projects.saved"));
+        router.refresh();
+      } catch {
+        toast.error(t("common.error"));
+      }
+    });
+
+  async function remove() {
+    const yes = await confirm({ title: t("projects.delete.confirm"), confirmLabel: t("projects.delete.yes"), tone: "danger" });
+    if (!yes) return;
+    start(async () => {
+      try {
+        await deleteProject(projectId);
         router.push("/projects");
         router.refresh();
       } catch {
-        /* revalidate/redirect orqali hal qilinadi */
+        toast.error(t("common.error"));
       }
     });
   }
 
   return (
-    <>
-      <DropdownMenu.Root>
-        <DropdownMenu.Trigger asChild>
-          <Button variant="outline" size="icon-sm" aria-label={t("common.actions")}>
-            <MoreHorizontal className="size-4" />
-          </Button>
-        </DropdownMenu.Trigger>
-        <DropdownMenu.Portal>
-          <DropdownMenu.Content
-            align="end"
-            sideOffset={6}
-            className="z-50 min-w-[210px] rounded-2xl border border-[var(--border)] bg-[var(--card)] p-1.5 shadow-[var(--shadow-2)]"
-          >
-            {canManage && (
-              <DropdownMenu.Item className={itemClass} onSelect={(e) => { e.preventDefault(); setEditOpen(true); }}>
-                <Pencil className="size-4 text-[var(--muted)]" />
-                {t("projects.edit.button")}
-              </DropdownMenu.Item>
-            )}
-            {canManage && (
-              <DropdownMenu.Item className={itemClass} onSelect={(e) => { e.preventDefault(); togglePause(); }}>
-                {onHold ? <Play className="size-4 text-[var(--success)]" /> : <Pause className="size-4 text-[var(--warning)]" />}
-                {onHold ? t("projects.resume") : t("projects.pause")}
-              </DropdownMenu.Item>
-            )}
-            {showInProgress && (
-              <DropdownMenu.Item className={itemClass} onSelect={(e) => { e.preventDefault(); toggleInProgress(); }}>
-                {inProgress ? <RotateCcw className="size-4 text-[var(--muted)]" /> : <PlayCircle className="size-4 text-[var(--primary)]" />}
-                {inProgress ? t("projects.clearInProgress") : t("projects.markInProgress")}
-              </DropdownMenu.Item>
-            )}
-            {canDelete && (
-              <>
-                <DropdownMenu.Separator className="my-1 h-px bg-[var(--border)]" />
-                <DropdownMenu.Item
-                  className={`${itemClass} text-[var(--danger)] data-[highlighted]:bg-[var(--danger-soft)]`}
-                  onSelect={(e) => { e.preventDefault(); setConfirmOpen(true); }}
-                >
-                  <Trash2 className="size-4" />
-                  {t("projects.delete.button")}
-                </DropdownMenu.Item>
-              </>
-            )}
-          </DropdownMenu.Content>
-        </DropdownMenu.Portal>
-      </DropdownMenu.Root>
-
-      {/* Menyudan ochiladigan boşqariladigan tahrirlash oynasi */}
-      {canManage && <EditProjectDialog project={project} curators={curators} open={editOpen} onOpenChange={setEditOpen} />}
-
-      {/* Öçirishni tasdiqlash */}
-      <Dialog open={confirmOpen} onOpenChange={setConfirmOpen}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>{t("projects.delete.confirm")}</DialogTitle>
-          </DialogHeader>
-          <DialogFooter>
-            <DialogClose asChild>
-              <Button type="button" variant="ghost">{t("common.cancel")}</Button>
-            </DialogClose>
-            <Button type="button" variant="destructive" onClick={onDelete} disabled={pending}>
-              {pending && <Loader2 className="size-4 animate-spin" />}
-              {t("projects.delete.yes")}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-    </>
+    <DropdownMenu.Root>
+      <DropdownMenu.Trigger asChild>
+        <Button iconOnly variant="glass" size="48" icon={IconDotsVertical} aria-label={t("common.actions")} loading={pending} />
+      </DropdownMenu.Trigger>
+      <DropdownMenu.Portal>
+        <DropdownMenu.Content align="end" sideOffset={8} className="menu-panel">
+          <DropdownMenu.Item className={MENU_ITEM} onSelect={() => run(() => setProjectOnHold(projectId, !onHold))}>
+            {onHold ? <IconPlayerPlay className="size-5 text-[var(--ink-3)]" /> : <IconPlayerPause className="size-5 text-[var(--ink-3)]" />}
+            {t(onHold ? "projects.resume" : "projects.pause")}
+          </DropdownMenu.Item>
+          {showInProgress && (
+            <DropdownMenu.Item className={MENU_ITEM} onSelect={() => run(() => setProjectInProgress(projectId, !inProgress))}>
+              {inProgress ? <IconRotate className="size-5 text-[var(--ink-3)]" /> : <IconPlayerPlay className="size-5 text-[var(--ink-3)]" />}
+              {t(inProgress ? "projects.clearInProgress" : "projects.markInProgress")}
+            </DropdownMenu.Item>
+          )}
+          {canDelete && (
+            <DropdownMenu.Item className={`${MENU_ITEM} text-[var(--danger)]`} onSelect={() => void remove()}>
+              <IconTrash className="size-5" />
+              {t("projects.delete.button")}
+            </DropdownMenu.Item>
+          )}
+        </DropdownMenu.Content>
+      </DropdownMenu.Portal>
+    </DropdownMenu.Root>
   );
 }

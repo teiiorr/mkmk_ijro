@@ -1,7 +1,6 @@
 import { notFound, redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { auth } from "@/lib/auth";
-import { Card } from "@/components/ui-biib/Card";
 import { PageHeader } from "@/components/ui-biib/PageHeader";
 import { Segmented, type SegmentedItem } from "@/components/ui-biib/Segmented";
 import { StudioDocumentsFull } from "@/components/contractor/studio-documents-full";
@@ -33,9 +32,7 @@ export default async function StudioDocumentsPage({
     return (
       <div>
         <PageHeader title={t("studio.documents.title")} />
-        <Card>
-          <p className="py-10 text-center t-small text-[var(--ink-3)]">{t("studio.documents.empty")}</p>
-        </Card>
+        <StudioDocumentsFull documents={[]} />
       </div>
     );
   }
@@ -51,9 +48,7 @@ export default async function StudioDocumentsPage({
         title={t("studio.documents.title")}
         tools={images.length > 0 ? <Segmented items={tabs} /> : undefined}
       />
-      <Card>
-        {view === "images" ? <StudioGallery images={images} projects={projects} /> : <StudioDocumentsFull documents={documents} />}
-      </Card>
+      {view === "images" ? <StudioGallery images={images} projects={projects} /> : <StudioDocumentsFull documents={documents} />}
     </div>
   );
 }

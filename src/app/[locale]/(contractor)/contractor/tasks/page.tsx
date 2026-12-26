@@ -2,7 +2,6 @@ import { redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { auth } from "@/lib/auth";
 import { listTasks } from "@/server/queries/tasks";
-import { Card } from "@/components/ui-biib/Card";
 import { PageHeader } from "@/components/ui-biib/PageHeader";
 import { Segmented, type SegmentedItem } from "@/components/ui-biib/Segmented";
 import { TasksViewSwitcher } from "@/components/tasks/tasks-view-switcher";
@@ -11,8 +10,8 @@ export const dynamic = "force-dynamic";
 
 type StatusTab = "all" | "in_progress" | "under_review" | "completed";
 
-// Studiya uchun alohida «Vazifalar» boʻlimi — xodimlardagi koʻrinish bilan bir xil
-// (roʻyxat yoki kalendar). Studiya faqat oʻziga tayinlangan vazifalarni koʻradi.
+// Studiya uchun alohida «Vazifalar» boʻlimi (roʻyxat yoki kalendar): faqat oʻziga
+// berilgan vazifalar.
 export default async function ContractorTasksPage({
   searchParams,
 }: {
@@ -25,13 +24,7 @@ export default async function ContractorTasksPage({
   const sp = await searchParams;
   const tab = ((typeof sp.tab === "string" ? sp.tab : undefined) as StatusTab | undefined) ?? "all";
 
-  const tasks = await listTasks({
-    actorId: me.id,
-    actorPosition: me.position,
-    actorDepartmentId: me.departmentId,
-    scope: "mine",
-    search: typeof sp.q === "string" ? sp.q : undefined,
-  });
+  const tasks = await listTasks({ assigneeId: me.id, search: typeof sp.q === "string" ? sp.q : undefined });
 
   const filtered =
     tab === "all"
@@ -49,11 +42,6 @@ export default async function ContractorTasksPage({
     completed: tasks.filter((x) => x.status === "completed").length,
   };
 
-  const segLabel = (label: string, n: number) => (
-    <>
-      {label} <span className="tabular-nums text-[var(--ink-3)]">{n}</span>
-    </>
-  );
   const segments: Array<{ value: StatusTab; label: string }> = [
     { value: "all", label: t("common.all") },
     { value: "in_progress", label: t("status.in_progress") },
@@ -62,16 +50,15 @@ export default async function ContractorTasksPage({
   ];
   const items: SegmentedItem[] = segments.map((s) => ({
     href: `/contractor/tasks?tab=${s.value}`,
-    label: segLabel(s.label, counts[s.value]),
+    label: s.label,
+    count: counts[s.value],
     active: tab === s.value,
   }));
 
   return (
     <div>
-      <PageHeader title={t("nav.tasks")} tools={<Segmented items={items} className="max-w-full overflow-x-auto" />} />
-      <Card solid bare className="p-3 sm:p-4">
-        <TasksViewSwitcher tasks={filtered} hrefBase="/contractor/tasks" />
-      </Card>
+      <PageHeader title={t("nav.tasks")} tools={<Segmented items={items} />} />
+      <TasksViewSwitcher tasks={filtered} hrefBase="/contractor/tasks" />
     </div>
   );
 }

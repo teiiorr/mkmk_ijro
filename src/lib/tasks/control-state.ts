@@ -29,7 +29,7 @@ export const CONTROL_COLOR: Record<ControlState, string> = {
   answered: "var(--warning)",
   done: "var(--success)",
   // Status plaşkasidagi qizil bilan bir xil (oq matn uçun yetarli kontrast).
-  overdue: "#c81e1e",
+  overdue: "var(--danger-fill)",
 };
 
 /**

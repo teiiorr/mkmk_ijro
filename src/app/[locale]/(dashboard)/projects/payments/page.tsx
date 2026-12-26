@@ -5,13 +5,12 @@ import {
   IconAlertTriangle as AlertTriangle,
   IconChartBar as ChartBar,
   IconClockDollar as ClockDollar,
-  IconDownload as Download,
   IconListDetails as ListDetails,
 } from "@tabler/icons-react";
-import { Button } from "@/components/ui-biib/Button";
+import { ExportButton } from "@/components/ui-biib/ExportButton";
+import { BackToProjects } from "@/components/layout/nav/ProjectSections";
 import { PageHeader } from "@/components/ui-biib/PageHeader";
 import { Segmented } from "@/components/ui-biib/Segmented";
-import { BackButton } from "@/components/ui/back-button";
 import { requireUser, type SessionUser } from "@/lib/session";
 import { canEditMoney, canSeeMoney } from "@/lib/permissions/money";
 import { bucketForecast } from "@/lib/finance/forecast";
@@ -30,7 +29,8 @@ import {
 } from "@/server/queries/finance";
 import { RegisterTable } from "@/components/staff/payments-register/register-table";
 import { PayablesList } from "@/components/staff/payments-register/payables-list";
-import { CashflowChart } from "@/components/staff/payments-register/cashflow-chart";
+import { Cashflow } from "@/components/staff/payments-register/cashflow";
+import { RowsSkeleton } from "@/components/ui/page-skeleton";
 import { AnomaliesPanel } from "@/components/staff/payments-register/anomalies-panel";
 
 const TABS = ["register", "payables", "forecast", "anomalies"] as const;
@@ -77,37 +77,28 @@ export default async function PaymentsRegisterPage({
   const exportHref = `/api/export/payments${exportQs ? `?${exportQs}` : ""}`;
 
   return (
-    <div className="space-y-5 sm:space-y-6">
+    <div>
       <PageHeader
-        back={<BackButton fallbackHref="/projects" />}
+        back={<BackToProjects />}
         title={t("title")}
-        actions={
-          <Button asChild variant="glass" size="40" icon={Download}>
-            {/* API marshruti — locale prefiksisiz, oddiy <a> */}
-            <a href={exportHref}>{t("export")}</a>
-          </Button>
-        }
+        actions={<ExportButton href={exportHref} label={t("export")} />}
         tools={
-          <div className="-mx-1 overflow-x-auto px-1 no-scrollbar">
-            <Segmented
-              className="min-w-max"
-              items={TABS.map((key) => {
-                const { icon: Icon, key: labelKey } = TAB_META[key];
-                return {
-                  href: key === "register" ? "/projects/payments" : `/projects/payments?tab=${key}`,
-                  label: t(labelKey),
-                  active: key === tab,
-                  icon: <Icon className="size-4" aria-hidden />,
-                };
-              })}
-            />
-          </div>
+          <Segmented
+            items={TABS.map((key) => {
+              const { icon: Icon, key: labelKey } = TAB_META[key];
+              return {
+                href: key === "register" ? "/projects/payments" : `/projects/payments?tab=${key}`,
+                label: t(labelKey),
+                active: key === tab,
+                icon: <Icon className="size-[18px]" stroke={1.75} />,
+              };
+            })}
+          />
         }
       />
 
-
       {/* Faqat tab boʻyicha kalitlanadi: filtr oʻzgarganda filtr paneli qayta oʻrnatilmaydi (fokus saqlanadi). */}
-      <Suspense key={tab} fallback={<TabSkeleton />}>
+      <Suspense key={tab} fallback={<RowsSkeleton rows={6} />}>
         {tab === "register" && <RegisterSection filters={filters} page={page} user={user} />}
         {tab === "payables" && <PayablesSection />}
         {tab === "forecast" && <ForecastSection />}
@@ -156,7 +147,7 @@ async function ForecastSection() {
   const forecastMonths = cf.months.filter((m) => m >= cf.currentMonth);
   const buckets = bucketForecast(cf.forecastStages, forecastMonths);
   return (
-    <CashflowChart
+    <Cashflow
       months={cf.months}
       currentMonth={cf.currentMonth}
       actual={cf.actual}
@@ -169,16 +160,4 @@ async function ForecastSection() {
 async function AnomaliesSection() {
   const a = await getFinanceAnomalies();
   return <AnomaliesPanel overpaid={a.overpaid} budgetMismatch={a.budgetMismatch} missingAmounts={a.missingAmounts} />;
-}
-
-function TabSkeleton() {
-  return (
-    <div className="animate-pulse space-y-3">
-      <div className="h-11 w-full rounded-lg skeleton-shimmer" />
-      <div className="h-24 w-full rounded-2xl skeleton-shimmer" />
-      {Array.from({ length: 6 }).map((_, i) => (
-        <div key={i} className="h-14 w-full rounded-xl skeleton-shimmer" />
-      ))}
-    </div>
-  );
 }

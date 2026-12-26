@@ -1,113 +1,68 @@
-import { getTranslations, getLocale } from "next-intl/server";
-import { eq } from "drizzle-orm";
+import { getLocale, getTranslations } from "next-intl/server";
+import { IconCalendarDue, IconCalendarEvent, IconFileText, IconFlag, IconHash, IconListCheck, IconMovie, IconUser } from "@tabler/icons-react";
+import { InfoRow } from "@/components/projects/info-row";
 import { Card } from "@/components/ui-biib/Card";
-import { TaskStatusBadge, TaskPriorityBadge } from "@/components/tasks/task-status-badge";
-import { CopyRegistration } from "@/components/copy-registration";
+import { Section } from "@/components/ui-biib/Section";
 import { deadlineRelative, formatDate } from "@/lib/dates";
 import { shortName } from "@/lib/names";
-import { db } from "@/lib/db";
-import { departments as deptsTbl, users as usersTbl } from "@/lib/db/schema";
-import { UserAvatar } from "@/components/ui/user-avatar";
 
 type Props = {
-  creator: { id: string; fullName: string; position?: string | null } | null;
   task: {
-    title: string;
     description: string | null;
     status: string;
     priority: string;
     deadline: Date | null;
     createdAt: Date;
     registrationNumber: string | null;
-    documentNumber?: string | null;
-    taskType?: string | null;
-    workType?: string | null;
+    documentNumber: string | null;
+    taskType: string | null;
   };
-  projectName?: string | null;
+  creator: { fullName: string; position: string } | null;
+  project: { id: string; name: string } | null;
+  stageName: string | null;
+  /** Loyiha nomi havola bölsin: xodim uçun loyiha sahifasi, studiya uçun öz kabineti. */
+  projectHref: string | null;
 };
 
+/** Topşiriq haqida: nima qiliş kerak, muddati, loyihasi va kim bergani. */
+export async function TaskHeaderCard({ task, creator, project, stageName, projectHref }: Props) {
+  const [t, locale] = await Promise.all([getTranslations(), getLocale()]);
 
-export async function TaskHeaderCard({ creator, task, projectName }: Props) {
-  const t = await getTranslations();
-  const locale = await getLocale();
-  let creatorPosition: string | null = null;
-  let creatorDept: string | null = null;
-  let creatorAvatar: string | null = null;
-  if (creator?.id) {
-    const row = await db
-      .select({ position: usersTbl.position, deptName: deptsTbl.name, avatarUrl: usersTbl.avatarUrl })
-      .from(usersTbl)
-      .leftJoin(deptsTbl, eq(deptsTbl.id, usersTbl.departmentId))
-      .where(eq(usersTbl.id, creator.id))
-      .limit(1);
-    creatorPosition = row[0]?.position ?? null;
-    creatorDept = row[0]?.deptName ?? null;
-    creatorAvatar = row[0]?.avatarUrl ?? null;
-  }
-
-  const isCompleted = ["completed", "rejected"].includes(task.status);
-  // Javob topşirilgan, tekşiruvçi hali qabul qilmagan: ijroçi öz işini qilgan, "Kechikdi" deyilmaydi.
-  const answered = task.status === "under_review";
-  const rel = deadlineRelative(task.deadline, { completed: isCompleted || answered }, locale);
-  const overdue = rel.tone === "overdue";
-  const soon = rel.tone === "soon" || rel.tone === "today";
-  const formattedDeadline = task.deadline ? formatDate(task.deadline, locale) : "";
-  const relIsSameAsDate = rel.text === formattedDeadline;
+  // Javob topşirilgan bölsa studiya öz işini qilgan: "Kechikdi" deyilmaydi.
+  const closed = ["completed", "rejected", "under_review"].includes(task.status);
+  const rel = deadlineRelative(task.deadline, { completed: closed }, locale);
+  const due = task.deadline ? formatDate(task.deadline, locale) : null;
+  const urgent = task.priority === "urgent" || task.priority === "high";
 
   return (
-    <Card bare solid className="overflow-hidden">
-      {/* Meta satri — holat, ustuvorlik, loyiha, muddat (kompakt) */}
-      <div className="flex flex-wrap items-center gap-2 px-4 py-3 sm:px-5">
-        {task.registrationNumber && <CopyRegistration regNum={task.registrationNumber} />}
-        <TaskStatusBadge status={task.status} />
-        <TaskPriorityBadge priority={task.priority} />
-        {task.taskType && (
-          <span className="t-small text-[var(--ink-2)]">
-            <span className="text-[var(--ink-3)]">{t("tasks.fields.taskType")}:</span> {task.taskType}
-          </span>
-        )}
-        {task.workType && (
-          <span className="t-small text-[var(--ink-2)]">
-            <span className="text-[var(--ink-3)]">{t("tasks.fields.workType")}:</span> {task.workType}
-          </span>
-        )}
-        {task.documentNumber && (
-          <span className="t-small text-[var(--ink-2)]">
-            <span className="text-[var(--ink-3)]">{t("tasks.fields.documentNumber")}:</span> {task.documentNumber}
-          </span>
-        )}
-        {projectName && (
-          <span className="t-small text-[var(--ink-2)]">
-            <span className="text-[var(--ink-3)]">{t("common.project")}:</span> {projectName}
-          </span>
-        )}
-        {task.deadline && (
-          <span className={`ml-auto t-small font-semibold tabular-nums ${overdue ? "text-[var(--danger)]" : soon ? "text-[var(--warning)]" : "text-[var(--ink-2)]"}`}>
-            {formattedDeadline}{relIsSameAsDate ? "" : `, ${rel.text}`}
-          </span>
-        )}
-      </div>
-
-      {/* Topshiriq beruvchi — ixcham qator */}
-      <div className="flex items-center gap-2.5 border-t border-[var(--line)] px-4 py-2.5 sm:px-5">
-        <UserAvatar name={shortName(creator?.fullName) || "—"} avatarUrl={creatorAvatar} size="sm" department={creatorDept} position={creatorPosition ? t(`positions.${creatorPosition}` as `positions.direktor`) : undefined} />
-        <div className="min-w-0 flex-1">
-          <p className="truncate t-small font-semibold text-[var(--ink)]">{shortName(creator?.fullName) || "—"}</p>
-          {(creatorPosition || creatorDept) && (
-            <p className="truncate t-micro text-[var(--ink-3)]">
-              {creatorPosition ? t(`positions.${creatorPosition}` as `positions.direktor`) : ""}
-              {creatorDept ? (creatorPosition ? `, ${creatorDept}` : creatorDept) : ""}
-            </p>
-          )}
-        </div>
-        <span className="shrink-0 t-micro tabular-nums text-[var(--ink-3)]">{formatDate(task.createdAt, locale)}</span>
-      </div>
-
+    <>
       {task.description && (
-        <div className="border-t border-[var(--line)] px-4 py-3.5 sm:px-5">
-          <p className="whitespace-pre-wrap text-pretty text-[14px] leading-relaxed text-[var(--ink)]">{task.description}</p>
-        </div>
+        <Section title={t("tasks.fields.description")}>
+          <Card>
+            <p className="whitespace-pre-wrap text-pretty text-[var(--ink)] [overflow-wrap:anywhere]">{task.description}</p>
+          </Card>
+        </Section>
       )}
-    </Card>
+      <Card bare className="overflow-hidden px-4 sm:px-5">
+        <ul className="split-list">
+          {due && (
+            <InfoRow
+              icon={IconCalendarDue}
+              label={t("tasks.fields.deadline")}
+              value={due}
+              aside={!closed && rel.text !== due && <span className={rel.tone === "overdue" ? "font-medium text-[var(--danger)]" : "text-[var(--ink-2)]"}>{rel.text}</span>}
+            />
+          )}
+          {project && <InfoRow icon={IconMovie} label={t("common.project")} value={project.name} href={projectHref ?? undefined} still />}
+          {stageName && <InfoRow icon={IconListCheck} label={t("tasks.studioTask.stage")} value={stageName} />}
+          {creator && <InfoRow icon={IconUser} label={t("tasks.fields.creator")} value={`${shortName(creator.fullName)}, ${t(`positions.${creator.position}` as "positions.direktor")}`} />}
+          <InfoRow icon={IconCalendarEvent} label={t("tasks.fields.createdAt")} value={formatDate(task.createdAt, locale)} />
+          {urgent && <InfoRow icon={IconFlag} label={t("tasks.fields.priority")} value={t(`tasks.priority.${task.priority}` as "tasks.priority.low")} />}
+          {task.taskType && <InfoRow icon={IconListCheck} label={t("tasks.fields.taskType")} value={task.taskType} />}
+          {task.documentNumber && <InfoRow icon={IconFileText} label={t("tasks.fields.documentNumber")} value={task.documentNumber} />}
+          {task.registrationNumber && <InfoRow icon={IconHash} label={t("common.registrationLabel")} value={task.registrationNumber} />}
+        </ul>
+      </Card>
+    </>
   );
 }

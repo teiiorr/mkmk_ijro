@@ -1,47 +1,38 @@
 "use client";
 import { useState, useTransition } from "react";
-import { useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
 import { toast } from "sonner";
-import { IconCircleCheck as CheckCircle2, IconArrowBackUp as Revise, IconX as X } from "@tabler/icons-react";
-import { Button } from "@/components/ui/button";
+import { IconArrowBackUp, IconCheck, IconEye } from "@tabler/icons-react";
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Button } from "@/components/ui-biib/Button";
+import { Field } from "@/components/ui-biib/Field";
+import { Textarea } from "@/components/ui-biib/Textarea";
 import { acceptStage, completeStage, requestStageChanges } from "@/server/actions/stages";
 
 /**
- * FAOL bosqiç uçun xodimlar körib çiqiş boşqaruvlari. Studiya işni topşirgan bölsa,
- * panelda avval "Qabul qilib ötkazish" va "Özgartirish söraş" turadi; aks holda oddiy
- * "Yakunlash"ga qaytadi (xodimlar içki bosqiçlarni baribir ötkaza oladi).
+ * Faol bosqiçning keyingi qadami. Studiya işni topşirgan bölsa: qabul qiliş yoki tuzatişga qaytariş,
+ * aks holda bitta "Bosqiçni yakunlaş".
  */
 export function StageReviewBar({ stageId, reviewStatus }: { stageId: string; reviewStatus: string }) {
   const t = useTranslations();
   const router = useRouter();
   const [pending, start] = useTransition();
-  const [noteOpen, setNoteOpen] = useState(false);
+  const [returning, setReturning] = useState(false);
   const [note, setNote] = useState("");
   const submitted = reviewStatus === "submitted";
 
-  function doAccept() {
+  function run<R extends { ok: true } | { ok: false; error: string }>(action: () => Promise<R>, done: (result: Extract<R, { ok: true }>) => string) {
     start(async () => {
       try {
-        const res = await (submitted ? acceptStage(stageId) : completeStage(stageId));
-        if (!res.ok) { toast.error(t(`common.actionErrors.${res.error}` as "common.actionErrors.not_found")); return; }
-        toast.success(res.projectCompleted ? t("projects.stageActions.projectCompleted") : t("projects.stageActions.completed"));
-        router.refresh();
-      } catch {
-        toast.error(t("common.error"));
-      }
-    });
-  }
-
-  function doRequestChanges() {
-    if (note.trim().length < 2) { toast.error(t("review.notePlaceholder")); return; }
-    start(async () => {
-      try {
-        const r = await requestStageChanges(stageId, note.trim());
-        if (!r.ok) { toast.error(t(`common.actionErrors.${r.error}` as "common.actionErrors.not_found")); return; }
-        toast.success(t("review.changesSent"));
+        const result = await action();
+        if (!result.ok) {
+          toast.error(t(`common.actionErrors.${(result as { error: string }).error}` as "common.actionErrors.not_found"));
+          return;
+        }
+        toast.success(done(result as Extract<R, { ok: true }>));
+        setReturning(false);
         setNote("");
-        setNoteOpen(false);
         router.refresh();
       } catch {
         toast.error(t("common.error"));
@@ -50,48 +41,55 @@ export function StageReviewBar({ stageId, reviewStatus }: { stageId: string; rev
   }
 
   return (
-    <div className="space-y-3">
+    <div className="flex flex-col gap-3">
       {submitted && (
-        <div className="rounded-[var(--radius-s)] border-l-2 border-[var(--warning)] bg-[var(--warning-soft)] px-3 py-2 text-sm font-semibold text-[var(--warning)]">
+        <p className="flex items-center gap-2 text-[var(--ink)]">
+          <IconEye aria-hidden className="size-5 shrink-0 text-[var(--accent-text)]" stroke={1.75} />
           {t("review.awaitingReview")}
-        </div>
+        </p>
       )}
-
-      <div className="flex flex-wrap items-center justify-end gap-2">
-        <Button onClick={doAccept} disabled={pending} variant="success" size="default">
-          <CheckCircle2 className="size-4" />
-          {submitted ? t("review.accept") : t("projects.stageActions.complete")}
-        </Button>
-        {submitted && !noteOpen && (
-          <Button onClick={() => setNoteOpen(true)} disabled={pending} variant="outline" size="default">
-            <Revise className="size-4" />
+      <div className="flex flex-wrap justify-end gap-2">
+        {submitted && (
+          <Button variant="glass" icon={IconArrowBackUp} disabled={pending} onClick={() => setReturning(true)}>
             {t("review.requestChanges")}
           </Button>
         )}
+        <Button
+          icon={IconCheck}
+          loading={pending}
+          onClick={() =>
+            run(
+              () => (submitted ? acceptStage(stageId) : completeStage(stageId)),
+              (r) => t(r.projectCompleted ? "projects.stageActions.projectCompleted" : "projects.stageActions.completed"),
+            )
+          }
+        >
+          {t(submitted ? "review.accept" : "projects.stageActions.complete")}
+        </Button>
       </div>
 
-      {noteOpen && (
-        <div className="space-y-2">
-          <textarea
-            value={note}
-            onChange={(e) => setNote(e.target.value)}
-            placeholder={t("review.notePlaceholder")}
-            rows={3}
-            autoFocus
-            className="w-full resize-y rounded-[var(--radius-control)] border border-[var(--line-strong)] bg-[var(--surface)] p-3 text-sm text-[var(--ink)] placeholder:text-[var(--ink-3)] focus-visible:border-[var(--tint)] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[var(--primary-glow)]"
-          />
-          <div className="flex items-center justify-end gap-2">
-            <Button onClick={() => { setNoteOpen(false); setNote(""); }} disabled={pending} variant="ghost" size="sm">
-              <X className="size-4" />
-              {t("review.cancel")}
-            </Button>
-            <Button onClick={doRequestChanges} disabled={pending} variant="default" size="sm">
-              <Revise className="size-4" />
-              {t("review.requestChanges")}
-            </Button>
-          </div>
-        </div>
-      )}
+      <Dialog open={returning} onOpenChange={setReturning}>
+        <DialogContent className="sm:max-w-md" aria-describedby={undefined}>
+          <DialogHeader>
+            <DialogTitle>{t("review.requestChanges")}</DialogTitle>
+          </DialogHeader>
+          <form
+            className="flex flex-col gap-5"
+            onSubmit={(e) => {
+              e.preventDefault();
+              run(() => requestStageChanges(stageId, note.trim()), () => t("review.changesSent"));
+            }}
+          >
+            <Field id="return-note" label={t("review.notePlaceholder")} required>
+              {(control) => <Textarea {...control} value={note} onChange={(e) => setNote(e.target.value)} rows={4} autoFocus />}
+            </Field>
+            <DialogFooter>
+              <Button variant="ghost" onClick={() => setReturning(false)} disabled={pending}>{t("common.cancel")}</Button>
+              <Button type="submit" loading={pending} disabled={note.trim().length < 2}>{t("common.send")}</Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

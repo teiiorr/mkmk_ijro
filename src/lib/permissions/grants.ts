@@ -15,7 +15,6 @@ export const MANAGED_CAPABILITIES = [
   "money.view",
   "projects.upload_docs",
   "contractors.chat_read",
-  "tasks.supervise",
 ] as const;
 
 export type ManagedCapability = (typeof MANAGED_CAPABILITIES)[number];

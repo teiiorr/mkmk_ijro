@@ -5,13 +5,13 @@ import { Card } from "@/components/ui-biib/Card";
 import { PageHeader } from "@/components/ui-biib/PageHeader";
 import { Rows, Row } from "@/components/ui-biib/Rows";
 import { Status } from "@/components/ui-biib/Status";
-import { FactList } from "@/components/ui-biib/FactList";
+import { StudioMoney } from "@/components/contractor/studio-money";
+import { moneyText } from "@/lib/money-text";
 import { formatDate } from "@/lib/dates";
 import { getStudioCompany, getStudioPayments } from "@/server/queries/studio";
+import { Line } from "@/components/ui-biib/Line";
 
 export const dynamic = "force-dynamic";
-
-const money = (n: number, c: string) => `${n.toLocaleString("ru-RU")} ${c}`;
 
 // Studiya: oʻz loyihalari bosqichlari boʻyicha barcha toʻlovlar (faqat oʻqish).
 export default async function StudioPaymentsPage() {
@@ -27,50 +27,28 @@ export default async function StudioPaymentsPage() {
   return (
     <div>
       <PageHeader title={t("studio.payments.title")} />
-      <div className="flex flex-col gap-8 lg:gap-12">
-      {/* Sarhisob — toʻlangan / kutilmoqda, valyuta boʻyicha (foiz chiziqsiz) */}
-      {totals.length > 0 && (
-        <Card>
-          <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
-            {totals.map((tt) => (
-              <FactList
-                key={tt.currency}
-                items={[
-                  { term: `${t("studio.payments.paid")}, ${tt.currency}`, value: <span className="font-bold tabular-nums text-[var(--success)]">{money(tt.paid, tt.currency)}</span> },
-                  { term: `${t("studio.payments.pending")}, ${tt.currency}`, value: <span className="font-bold tabular-nums text-[var(--warning)]">{money(tt.pending, tt.currency)}</span> },
-                ]}
-              />
-            ))}
-          </div>
-        </Card>
-      )}
-
-      <Card bare className="px-5 sm:px-6">
-        {items.length === 0 ? (
-          <p className="py-10 text-center t-small text-[var(--ink-3)]">{t("studio.payments.empty")}</p>
-        ) : (
-          <Rows>
-            {items.map((p) => (
-              <Row key={p.id} href={`/contractor/projects/${p.projectId}`}>
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-[0.9375rem] font-medium text-[var(--ink)]">{p.projectName}</p>
-                  <p className="mt-0.5 truncate t-small text-[var(--ink-3)]">
-                    {p.stageOrder + 1}. {p.stageName}
-                    {p.note ? `, ${p.note}` : ""}
-                  </p>
-                </div>
-                <div className="shrink-0 text-right">
-                  <p className="font-bold tabular-nums text-[var(--ink)]">{money(p.amount, p.currency)}</p>
-                  <p className="mt-0.5 t-micro text-[var(--ink-3)]">{formatDate(p.paidAt ?? p.createdAt, locale)}</p>
-                </div>
-                <Status tone={p.status === "paid" ? "success" : "warning"} className="shrink-0">
-                  {p.status === "paid" ? t("studio.payments.paid") : t("studio.payments.pending")}
-                </Status>
-              </Row>
-            ))}
-          </Rows>
+      <div className="flex min-w-0 flex-col gap-5">
+        <StudioMoney totals={totals} />
+        {items.length > 0 && (
+          <Card>
+            <Rows>
+              {items.map((p) => (
+                <Row key={p.id} href={`/contractor/projects/${p.projectId}`}>
+                  <span className="min-w-0 flex-1">
+                    <span className="flex items-center justify-between gap-3">
+                      <Line still className="font-semibold text-[var(--ink)]">{p.projectName}</Line>
+                      <span className="shrink-0 font-semibold tabular-nums text-[var(--ink)]">{moneyText(t, p.amount, p.currency)}</span>
+                    </span>
+                    <span className="mt-0.5 flex items-center justify-between gap-3">
+                      <Line className="text-[var(--ink-3)]">{[p.stageName, p.paidAt ? formatDate(p.paidAt, locale) : t("staffX.paymentsRegister.dateUnknown"), p.note].filter(Boolean).join(", ")}</Line>
+                      <Status tone={p.status === "paid" ? "success" : "warning"} className="shrink-0">{t(p.status === "paid" ? "studio.payments.paid" : "studio.payments.pending")}</Status>
+                    </span>
+                  </span>
+                </Row>
+              ))}
+            </Rows>
+          </Card>
         )}
-      </Card>
       </div>
     </div>
   );

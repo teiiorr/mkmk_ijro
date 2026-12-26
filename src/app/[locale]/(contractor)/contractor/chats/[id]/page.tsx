@@ -6,6 +6,7 @@ import { externalCompanies } from "@/lib/db/schema";
 import { getProject, getProjectChannels } from "@/server/queries/projects";
 import { isCompanyStudioOfProject } from "@/server/queries/studio";
 import { ConversationScreen } from "@/components/projects/conversation-screen";
+import { shortName } from "@/lib/names";
 import { eq } from "drizzle-orm";
 
 export default async function ContractorChatPage({ params }: { params: Promise<{ id: string }> }) {
@@ -33,10 +34,7 @@ export default async function ContractorChatPage({ params }: { params: Promise<{
   const maxBytes = Number(process.env.MAX_UPLOAD_BYTES ?? 104857600);
 
   // Guruh a'zolari: biz tomondagi kurator(lar) + studiya.
-  const members = [
-    ...data.curators.map((c) => ({ id: c.id, name: c.fullName, role: t("conversation.curator"), avatarUrl: c.avatarUrl })),
-    ...(data.company ? [{ id: "studio", name: data.company.name, role: t("conversation.studio"), avatarUrl: data.company.logoUrl ?? null }] : []),
-  ];
+  const members = data.curators.map((c) => shortName(c.fullName));
 
   return (
     <ConversationScreen
@@ -45,7 +43,6 @@ export default async function ContractorChatPage({ params }: { params: Promise<{
       backHref="/contractor/chats"
       members={members}
       openHref={`/contractor/projects/${id}`}
-      openLabel={t("contractor.chats.openProject")}
       projectId={id}
       channels={channels}
       currentUserId={session.user.id}

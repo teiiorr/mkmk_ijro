@@ -1,101 +1,67 @@
 import { redirect } from "next/navigation";
-import { getTranslations, getLocale } from "next-intl/server";
-import Link from "next/link";
-import { IconDownload } from "@tabler/icons-react";
-import { auth } from "@/lib/auth";
-import { isOwner } from "@/lib/permissions/owner";
-import { listAudit } from "@/server/queries/audit";
-import { formatDateTime } from "@/lib/dates";
-import { PageHeader } from "@/components/ui-biib/PageHeader";
-import { Card } from "@/components/ui-biib/Card";
-import { Rows, Row } from "@/components/ui-biib/Rows";
+import { getLocale, getTranslations } from "next-intl/server";
+import { IconHistory } from "@tabler/icons-react";
+import { EmptyState } from "@/components/empty-state";
+import { AuditRows } from "@/components/owner/audit-rows";
 import { Button } from "@/components/ui-biib/Button";
-import { UserAvatar } from "@/components/ui/user-avatar";
-import { parseTake, sliceWindow, loadMoreHref } from "@/lib/pagination";
+import { Card } from "@/components/ui-biib/Card";
+import { ExportButton } from "@/components/ui-biib/ExportButton";
+import { PageHeader } from "@/components/ui-biib/PageHeader";
+import { Section } from "@/components/ui-biib/Section";
+import { Segmented } from "@/components/ui-biib/Segmented";
+import { auth } from "@/lib/auth";
+import { dayTitle, groupByDay } from "@/lib/dates";
+import { loadMoreHref, parseTake, sliceWindow } from "@/lib/pagination";
+import { isOwner } from "@/lib/permissions/owner";
+import { AUDIT_VIEWS, auditSubjects, isAuditView, listAudit } from "@/server/queries/audit";
 
 export default async function AuditLogPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const session = await auth();
   if (!session?.user) redirect("/login");
-  const t = await getTranslations();
-  const locale = await getLocale();
-  const me = session.user;
-  if (!isOwner(me.email)) redirect("/dashboard");
+  if (!isOwner(session.user.email)) redirect("/dashboard");
+  const [t, locale, sp] = await Promise.all([getTranslations(), getLocale(), searchParams]);
+  const get = (k: string) => (typeof sp[k] === "string" ? (sp[k] as string) : null);
+  const view = isAuditView(sp.view) ? sp.view : "all";
 
-  const sp = await searchParams;
-  const get = (k: string) => (typeof sp[k] === "string" ? (sp[k] as string) : undefined);
-
-  // Load-more oynasi: bitta ortiq qator soʻrab, "yana bormi" ni aniqlaymiz.
+  // Bitta ortiq qator soʻraladi: «yana bor»ligi shundan bilinadi.
   const take = parseTake(sp.take);
   const { items: rows, hasMore } = sliceWindow(
     await listAudit(
-      {
-        userId: get("userId") ?? null,
-        action: get("action") ?? null,
-        entityType: get("entityType") ?? null,
-        from: get("from") ?? null,
-        to: get("to") ?? null,
-        search: get("q") ?? null,
-        scope: "all",
-      },
+      { userId: get("userId"), action: get("action"), entityType: get("entityType"), from: get("from"), to: get("to"), search: get("q"), view },
       take + 1,
     ),
     take,
   );
-
-  const exportQuery = new URLSearchParams(
-    Object.fromEntries(Object.entries(sp).filter(([, v]) => typeof v === "string") as [string, string][]),
-  ).toString();
+  const subjects = await auditSubjects(rows);
+  const words = { today: t("common.today"), yesterday: t("common.yesterday") };
+  const query = new URLSearchParams(Object.entries(sp).filter((e): e is [string, string] => typeof e[1] === "string" && e[0] !== "take")).toString();
 
   return (
     <div>
       <PageHeader
         title={t("audit.pageTitle")}
-        subtitle={rows.length > 0 ? <span className="tabular-nums">{rows.length}</span> : undefined}
-        actions={
-          <Button asChild variant="glass" icon={IconDownload}>
-            <Link href={`/api/export/audit${exportQuery ? `?${exportQuery}` : ""}`}>Excel</Link>
-          </Button>
+        actions={<ExportButton href={`/api/export/audit${query && `?${query}`}`} label="Excel" />}
+        tools={
+          <Segmented
+            label={t("audit.pageTitle")}
+            items={AUDIT_VIEWS.map((v) => ({ href: v === "all" ? "/audit-log" : `/audit-log?view=${v}`, label: t(`audit.views.${v}`), active: v === view }))}
+          />
         }
       />
-
-      <Card bare className="px-5 sm:px-6">
-        {rows.length === 0 ? (
-          <p className="py-10 text-center t-small text-[var(--ink-3)]">{t("audit.empty")}</p>
-        ) : (
-          <Rows>
-            {rows.map((r) => (
-              // Ism va vaqt birinçi qatorda, amal kodi ikkinçida: telefonda kod ismni siqib yöq qilardi.
-              <Row key={r.id} className="items-start">
-                <div className="min-w-0 flex-1">
-                  <div className="flex min-w-0 items-center gap-1.5">
-                    {r.userName && <UserAvatar name={r.userName} avatarUrl={r.userAvatarUrl} size="xs" clickable={false} />}
-                    <span className="truncate text-[0.9375rem] font-medium text-[var(--ink)]">
-                      {r.userName ?? t("common.emptyValue")}
-                    </span>
-                  </div>
-                  <p className="mt-1 flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5 t-small text-[var(--ink-3)]">
-                    <code className="shrink-0 t-micro">{r.action}</code>
-                    <span className="max-w-full truncate">
-                      {r.entityType ?? t("common.emptyValue")}
-                      {r.entityId ? ` ${r.entityId.slice(0, 8)}` : ""}
-                      {r.ipAddress ? `  ${r.ipAddress}` : ""}
-                    </span>
-                  </p>
-                </div>
-                <span className="shrink-0 pt-1 tabular-nums t-micro text-[var(--ink-3)]">
-                  {formatDateTime(r.createdAt, locale)}
-                </span>
-              </Row>
-            ))}
-          </Rows>
-        )}
-      </Card>
-
+      {rows.length === 0 ? (
+        <Card><EmptyState icon={IconHistory} title={t("audit.empty")} /></Card>
+      ) : (
+        <div className="flex min-w-0 flex-col gap-8">
+          {groupByDay(rows, (r) => r.createdAt).map(([day, list]) => (
+            <Section key={day} title={dayTitle(day, words, locale)}>
+              <Card><AuditRows rows={list} subjects={subjects} /></Card>
+            </Section>
+          ))}
+        </div>
+      )}
       {hasMore && (
-        <div className="flex justify-center pt-4">
-          <Button asChild variant="glass" size="40">
-            <a href={loadMoreHref(sp, take)}>{t("common.loadMore")}</a>
-          </Button>
+        <div className="flex justify-end pt-4">
+          <Button asChild variant="glass"><a href={loadMoreHref(sp, take)}>{t("common.loadMore")}</a></Button>
         </div>
       )}
     </div>

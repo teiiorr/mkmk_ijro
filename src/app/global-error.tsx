@@ -32,31 +32,29 @@ export default function GlobalError({
           placeItems: "center",
           padding: "24px",
           fontFamily: "system-ui, -apple-system, Segoe UI, Roboto, sans-serif",
-          background: "#0a1026",
-          color: "#f4f2ed",
+          background: "#090705",
+          color: "#f5f1e8",
         }}
       >
         <div style={{ maxWidth: 460, textAlign: "center" }}>
-          <div style={{ fontSize: 48, fontWeight: 800, letterSpacing: "-0.02em" }}>500</div>
-          <h1 style={{ fontSize: 20, fontWeight: 700, margin: "12px 0 6px" }}>Tizimda xatolik</h1>
-          <p style={{ fontSize: 14, opacity: 0.75, margin: "0 0 20px" }}>
-            Ilovani yuklashda kutilmagan xatolik yuz berdi. Sahifani yangilang.
-          </p>
+          <h1 style={{ fontSize: 24, fontWeight: 600, margin: "0 0 8px" }}>Xatolik yuz berdi</h1>
+          <p style={{ fontSize: 17, lineHeight: 1.5, opacity: 0.8, margin: "0 0 24px" }}>Sahifani yangilang. Takrorlansa, birozdan keyin qayta kiring.</p>
           {error?.digest && (
-            <p style={{ fontSize: 12, opacity: 0.5, fontFamily: "ui-monospace, monospace" }}>
+            <p style={{ fontSize: 14, opacity: 0.6, fontFamily: "ui-monospace, monospace" }}>
               #{error.digest}
             </p>
           )}
           <button
             onClick={() => (retry ? retry() : window.location.reload())}
             style={{
-              marginTop: 8,
               cursor: "pointer",
               border: "none",
-              borderRadius: 12,
-              padding: "10px 20px",
-              fontSize: 14,
-              fontWeight: 600,
+              borderRadius: 6,
+              clipPath: "polygon(0 12px, 12px 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%)",
+              minHeight: 48,
+              padding: "0 24px",
+              fontSize: 17,
+              fontWeight: 500,
               color: "#fff",
               background: "#2563eb",
             }}

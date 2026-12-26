@@ -6,14 +6,15 @@ import {
   IconPaperclip as Paperclip,
   IconX as X,
   IconCheck as Check,
-  IconLoader2 as Loader2,
 } from "@tabler/icons-react";
 import { cn } from "@/lib/utils";
 import { fileTypeLabel, humanSize, isBlockedUpload } from "@/lib/files/file-kind";
 import { MAX_TASK_ATTACHMENTS } from "@/lib/tasks/attachments";
-import { isPdfFile, uploadTaskAttachment } from "@/lib/tasks/upload-attachment";
-import { FISHKA_MAX_BYTES, fishkaLabel } from "@/lib/tasks/fishka-format";
+import { uploadTaskAttachment } from "@/lib/tasks/upload-attachment";
 import { FileKindIcon } from "@/components/files/file-kind-icon";
+import { Button } from "@/components/ui-biib/Button";
+import { ButtonSpinner } from "@/components/ui-biib/ButtonSpinner";
+import { Line } from "@/components/ui-biib/Line";
 
 export type QueuedFile = {
   key: string;
@@ -41,12 +42,6 @@ export function useAttachmentErrorText(maxBytes: number) {
           return t("tasks.attachments.network");
         case "forbidden":
           return t("common.actionErrors.forbidden");
-        case "fishka_too_large":
-          return t("tasks.fishka.errors.fishka_too_large", { max: humanSize(FISHKA_MAX_BYTES) });
-        case "fishka_pdf_only":
-        case "fishka_encrypted":
-        case "fishka_bad_pdf":
-          return t(`tasks.fishka.errors.${code}`);
         default:
           return t("projects.stageDocs.uploadError");
       }
@@ -71,7 +66,7 @@ export function useAttachmentQueue({ maxBytes, alreadyAttached = 0 }: { maxBytes
   }, [items]);
 
   const add = useCallback(
-    (files: File[], opts?: { fishka?: boolean }): QueuedFile[] => {
+    (files: File[]): QueuedFile[] => {
       const fileId = (f: File) => `${f.name}:${f.size}:${f.lastModified}`;
       // Xato bilan qolgan qatorlar hisobga olinmaydi: şu faylni qayta taşlaş uni yangi urinişga almaştiradi.
       const live = itemsRef.current.filter((q) => q.status !== "error");
@@ -86,7 +81,6 @@ export function useAttachmentQueue({ maxBytes, alreadyAttached = 0 }: { maxBytes
         if (isBlockedUpload(file.name)) code = "ext_forbidden";
         else if (file.size === 0) code = "file_empty";
         else if (file.size > maxBytes) code = "file_too_large";
-        else if (opts?.fishka && isPdfFile(file) && file.size > FISHKA_MAX_BYTES) code = "fishka_too_large";
         if (code) {
           toast.error(`${file.name}: ${errorText(code)}`);
           continue;
@@ -115,20 +109,11 @@ export function useAttachmentQueue({ maxBytes, alreadyAttached = 0 }: { maxBytes
   /** Yuklangan fayllarni navbatdan olib taşlaydi (ular endi serverdagi röyxatda). */
   const clearDone = useCallback(() => setItems((prev) => prev.filter((q) => q.status !== "done")), []);
 
-  /**
-   * Navbatdagi fayllarni ketma-ket yuklaydi (yoki faqat `only` röyxatini, masalan hozirgina
-   * taşlangan fayllarni). Natija: muvaffaqiyatli va xato soni hamda server qöşgan fishka
-   * raqamlari ("Xat" turidagi topşiriqda PDF boşiga).
-   */
+  /** Navbatdagi fayllarni ketma-ket yuklaydi (yoki faqat `only` röyxatini, masalan hozirgina taşlanganlarni). */
   const uploadAll = useCallback(
-    async (
-      taskId: string,
-      only?: QueuedFile[],
-      opts?: { letter?: boolean },
-    ): Promise<{ uploaded: number; failed: number; fishka: number[] }> => {
+    async (taskId: string, only?: QueuedFile[]): Promise<{ uploaded: number; failed: number }> => {
       const queue = (only ?? itemsRef.current).filter((q) => q.status === "queued" || q.status === "error");
-      const fishka: number[] = [];
-      if (!queue.length) return { uploaded: 0, failed: 0, fishka };
+      if (!queue.length) return { uploaded: 0, failed: 0 };
       setBusy(true);
       let uploaded = 0;
       let failed = 0;
@@ -137,10 +122,9 @@ export function useAttachmentQueue({ maxBytes, alreadyAttached = 0 }: { maxBytes
       try {
         for (const q of queue) {
           patch(q.key, { status: "uploading", progress: 0, error: undefined });
-          const r = await uploadTaskAttachment(taskId, q.file, (f) => patch(q.key, { progress: f }), opts);
+          const r = await uploadTaskAttachment(taskId, q.file, (f) => patch(q.key, { progress: f }));
           if (r.ok) {
             uploaded += 1;
-            if (r.fishka) fishka.push(r.fishka.number);
             patch(q.key, { status: "done", progress: 1 });
           } else {
             failed += 1;
@@ -150,7 +134,7 @@ export function useAttachmentQueue({ maxBytes, alreadyAttached = 0 }: { maxBytes
       } finally {
         setBusy(false);
       }
-      return { uploaded, failed, fishka };
+      return { uploaded, failed };
     },
     [errorText],
   );
@@ -179,29 +163,19 @@ export function AttachmentDropzone({
   disabled,
   compact,
   id,
-  title,
-  hint,
-  accept,
-  multiple = true,
 }: {
   onFiles: (files: File[]) => void;
   maxBytes: number;
   disabled?: boolean;
   compact?: boolean;
   id?: string;
-  /** Boşqa bölimlar uçun sarlavha, izoh va fayl turi filtri (standart: topşiriq hujjatlari). */
-  title?: string;
-  hint?: string;
-  accept?: string;
-  /** false: bitta fayl (masalan "Xat" uyaçasi). */
-  multiple?: boolean;
 }) {
   const t = useTranslations();
   const inputRef = useRef<HTMLInputElement>(null);
   const hintId = useId();
   const [dragging, setDragging] = useState(false);
   const depth = useRef(0);
-  const label = compact ? t("tasks.attachments.addMore") : (title ?? t("tasks.attachments.dropTitle"));
+  const label = compact ? t("tasks.attachments.addMore") : t("tasks.attachments.dropTitle");
 
   function pick(list: FileList | null) {
     const files = list ? Array.from(list) : [];
@@ -255,19 +229,18 @@ export function AttachmentDropzone({
         "group flex w-full min-w-0 select-none items-center gap-3.5 rounded-[var(--radius-control)] border-2 border-dashed text-left outline-none transition-colors duration-[var(--dur-ui)] focus-visible:border-[var(--focus)]",
         compact ? "px-3.5 py-2.5" : "px-4 py-4 sm:px-5",
         dragging
-          ? "border-[var(--tint)] bg-[color-mix(in_oklab,var(--tint)_9%,transparent)]"
+          ? "border-[var(--link)] bg-[var(--primary-soft)]"
           : "border-[color-mix(in_oklab,var(--line-strong)_55%,transparent)] bg-[var(--surface-2)]",
         disabled
           ? "cursor-not-allowed opacity-60"
-          : "cursor-pointer hover:border-[var(--tint)] hover:bg-[color-mix(in_oklab,var(--tint)_6%,var(--surface-2))]",
+          : "cursor-pointer hover:border-[var(--link)] hover:bg-[var(--surface-2)]",
       )}
     >
       <input
         id={id}
         ref={inputRef}
         type="file"
-        multiple={multiple}
-        accept={accept}
+        multiple
         className="sr-only"
         tabIndex={-1}
         disabled={disabled}
@@ -277,21 +250,19 @@ export function AttachmentDropzone({
       <span
         aria-hidden
         className={cn(
-          "grid shrink-0 place-items-center rounded-[var(--radius-m)] bg-[var(--surface)] text-[var(--tint)] shadow-[var(--shadow-raised)] transition-transform duration-[var(--dur-ui)] [@media(hover:hover)]:group-hover:-translate-y-px",
+          "grid shrink-0 place-items-center rounded-[var(--radius-m)] bg-[var(--surface)] text-[var(--accent-text)] shadow-[var(--shadow-raised)] transition-transform duration-[var(--dur-ui)] [@media(hover:hover)]:group-hover:-translate-y-px",
           compact ? "size-8" : "size-11",
         )}
       >
         <Paperclip className={compact ? "size-4" : "size-5"} />
       </span>
       {compact ? (
-        <span className="t-small font-semibold text-[var(--ink)]">{label}</span>
+        <Line className="font-semibold text-[var(--ink)]">{label}</Line>
       ) : (
         <span className="min-w-0">
-          <span className="block text-[0.9375rem] font-semibold text-[var(--ink)]">
-            {dragging ? t("tasks.attachments.dropActive") : label}
-          </span>
+          <span className="block font-semibold text-[var(--ink)]">{dragging ? t("tasks.attachments.dropActive") : label}</span>
           <span id={hintId} className="mt-0.5 block t-small text-[var(--ink-3)]">
-            {hint ?? t("tasks.attachments.dropHint", { max: humanSize(maxBytes) })}
+            {t("tasks.attachments.dropHint", { max: humanSize(maxBytes) })}
           </span>
         </span>
       )}
@@ -299,19 +270,8 @@ export function AttachmentDropzone({
   );
 }
 
-/**
- * Navbatdagi fayllar: tur belgisi, nom, hajm, yuklaş çiziği yoki xato, olib taşlaş.
- * `fishka` yoqilgan bölsa, boşiga rezolyutsiya varaği qöşiladigan PDF'lar belgilanadi.
- */
-export function QueuedFileList({
-  items,
-  onRemove,
-  fishka,
-}: {
-  items: QueuedFile[];
-  onRemove?: (key: string) => void;
-  fishka?: boolean;
-}) {
+/** Navbatdagi fayllar: tur belgisi, nom, hajm, yuklaş çiziği yoki xato, olib taşlaş. */
+export function QueuedFileList({ items, onRemove }: { items: QueuedFile[]; onRemove?: (key: string) => void }) {
   const t = useTranslations();
   if (!items.length) return null;
   return (
@@ -326,12 +286,7 @@ export function QueuedFileList({
         >
           <FileKindIcon fileName={q.file.name} />
           <div className="min-w-0 flex-1">
-            <p className="flex min-w-0 items-center gap-2 text-sm font-medium text-[var(--ink)]">
-              <span className="truncate" title={q.file.name}>
-                {q.file.name}
-              </span>
-              {fishka && isPdfFile(q.file) && <FishkaTag />}
-            </p>
+            <Line className="font-medium text-[var(--ink)]">{q.file.name}</Line>
             {q.status === "uploading" ? (
               <div
                 className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-[var(--surface-2)]"
@@ -349,40 +304,18 @@ export function QueuedFileList({
             ) : q.status === "error" ? (
               <p className="mt-0.5 break-words t-small text-[var(--danger)] [overflow-wrap:anywhere]">{q.error}</p>
             ) : (
-              <p className="mt-0.5 truncate t-small text-[var(--ink-3)]">
-                {[fileTypeLabel(q.file.name), humanSize(q.file.size)].filter(Boolean).join(", ")}
-              </p>
+              <Line className="t-small text-[var(--ink-3)]">{[fileTypeLabel(q.file.name), humanSize(q.file.size)].filter(Boolean).join(", ")}</Line>
             )}
           </div>
           {q.status === "uploading" ? (
-            <Loader2 className="size-[18px] shrink-0 animate-spin text-[var(--tint)]" aria-hidden />
+            <ButtonSpinner size={20} />
           ) : q.status === "done" ? (
             <Check className="size-[18px] shrink-0 text-[var(--success)]" aria-label={t("tasks.attachments.uploadedOne")} />
           ) : onRemove ? (
-            <button
-              type="button"
-              onClick={() => onRemove(q.key)}
-              aria-label={t("tasks.attachments.remove")}
-              title={t("tasks.attachments.remove")}
-              className="grid size-9 shrink-0 place-items-center rounded-[var(--radius-s)] text-[var(--ink-3)] transition-colors hover:bg-[color-mix(in_oklab,var(--danger)_12%,transparent)] hover:text-[var(--danger)]"
-            >
-              <X className="size-4" />
-            </button>
+            <Button iconOnly variant="ghost" icon={X} className="-mr-3" aria-label={t("tasks.attachments.remove")} onClick={() => onRemove(q.key)} />
           ) : null}
         </li>
       ))}
     </ul>
   );
 }
-
-/** Fishka qöşilgan (yoki qöşiladigan) PDF yonidagi kiçik belgi: "Fishka №765", "XDFU №34". */
-export function FishkaTag({ number, series }: { number?: number | null; series?: string | null }) {
-  const t = useTranslations();
-  return (
-    <span className="inline-flex shrink-0 items-center rounded-[6px] bg-[color-mix(in_oklab,var(--tint)_12%,transparent)] px-1.5 py-px t-micro font-semibold text-[var(--tint)]">
-      {number ? fishkaLabel(t, series, number) : t("tasks.fishka.tag")}
-    </span>
-  );
-}
-
-/** Seriya böyiça fishka raqami yorlig'i (ro'yxatlar va belgilar uçun bitta joy). */

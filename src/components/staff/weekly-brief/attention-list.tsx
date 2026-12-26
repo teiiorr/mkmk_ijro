@@ -3,8 +3,9 @@ import {
   IconZzz as Zzz,
   IconHourglassHigh as Hourglass,
   IconClockExclamation as ClockExclamation,
-  IconCircleCheck as CircleCheck,
+  IconCircleCheck,
 } from "@tabler/icons-react";
+import { EmptyState } from "@/components/empty-state";
 import { Section } from "@/components/ui-biib/Section";
 import { Card } from "@/components/ui-biib/Card";
 import { Row } from "@/components/ui-biib/Rows";
@@ -26,19 +27,16 @@ export function AttentionList({ attention, locale }: { attention: WeeklyAttentio
   const stageHref = (projectId: string, stageId: string) => `/projects/${projectId}/stages/${stageId}`;
 
   return (
-    <Section title={t("attention")} headingLevel={3}>
-      <Card bare className="px-5 sm:px-6">
+    <Section title={t("attention")} >
+      <Card>
         {empty ? (
-          <p className="flex flex-col items-center gap-2 py-6 text-center t-small text-[var(--ink-3)]">
-            <CircleCheck className="size-6 text-[var(--success)]" aria-hidden />
-            {t("attentionEmpty")}
-          </p>
+          <EmptyState compact icon={IconCircleCheck} title={t("attentionEmpty")} />
         ) : (
-          <div className="flex min-w-0 flex-col gap-6 py-1">
+          <div className="flex min-w-0 flex-col gap-6">
             {waitingReview.length > 0 && (
               <BriefGroup
                 title={t("waitingReview")}
-                icon={<Hourglass className="size-4" />}
+                icon={<Hourglass className="size-5" />}
                 tone="danger"
                 items={waitingReview}
                 getKey={(s) => s.stageId}
@@ -62,7 +60,7 @@ export function AttentionList({ attention, locale }: { attention: WeeklyAttentio
             {overrunning.length > 0 && (
               <BriefGroup
                 title={t("overrunning")}
-                icon={<ClockExclamation className="size-4" />}
+                icon={<ClockExclamation className="size-5" />}
                 tone="warning"
                 items={overrunning}
                 getKey={(s) => s.stageId}
@@ -86,7 +84,7 @@ export function AttentionList({ attention, locale }: { attention: WeeklyAttentio
             {silentProjects.length > 0 && (
               <BriefGroup
                 title={t("silentProjects")}
-                icon={<Zzz className="size-4" />}
+                icon={<Zzz className="size-5" />}
                 tone="warning"
                 items={silentProjects}
                 getKey={(p) => p.id}

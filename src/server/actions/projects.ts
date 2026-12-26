@@ -7,6 +7,7 @@ import {
   projects,
   projectCurators,
   projectStudios,
+  projectTeamMembers,
   milestones,
   deliverables,
   projectMessages,
@@ -36,8 +37,8 @@ const projectSchema = z.object({
   name: z.string().min(2).max(255),
   description: z.string().nullable().optional(),
   type: z.enum(["internal", "external"]),
-  /** Boşlanğiç 9 ta project_types'dan biri. Boş bölmasa → bosqiçlar zanjiri avtomatik quriladi. */
-  projectTypeId: z.string().uuid().nullable().optional(),
+  /** Loyiha turi: bosqiçlar şunga qarab avtomatik quriladi. */
+  projectTypeId: z.string().uuid(),
   genre: z.string().max(40).nullable().optional(),
   externalCompanyId: z.string().uuid().nullable().optional(),
   curatorUserId: z.string().uuid().nullable().optional(),
@@ -47,6 +48,12 @@ const projectSchema = z.object({
   deadline: z.string().nullable().optional(),
   budget: z.number().nullable().optional(),
   budgetCurrency: z.string().default("UZS"),
+  legalBasis: z.string().max(5000).nullable().optional(),
+  contactPhone: z.string().max(100).nullable().optional(),
+  contactNote: z.string().max(255).nullable().optional(),
+  fundingSource: z.enum(["state", "sponsor"]).nullable().optional(),
+  /** Rejissyor ijodiy jamoaning birinçi aʼzosi bölib yoziladi. */
+  directorName: z.string().max(255).nullable().optional(),
 });
 
 export async function createProject(input: z.infer<typeof projectSchema>): Promise<ActionResult<{ id: string }>> {
@@ -56,16 +63,9 @@ export async function createProject(input: z.infer<typeof projectSchema>): Promi
 
   // Tur şablonini TRANZAKSIYADAN OLDIN tekşiramiz — şunda noto'g'ri turda yarim yozilgan
   // loyiha commit bo'lib qolmaydi (ilgari throw tranzaksiya içida edi, insert'dan keyin).
-  let stageTemplateId: string | null = null;
-  if (parsed.projectTypeId) {
-    const type = await db
-      .select({ stageTemplateId: projectTypes.stageTemplateId })
-      .from(projectTypes)
-      .where(eq(projectTypes.id, parsed.projectTypeId))
-      .limit(1);
-    if (type.length === 0) return { ok: false, error: "invalid_project_type" };
-    stageTemplateId = type[0].stageTemplateId;
-  }
+  const [type] = await db.select({ stageTemplateId: projectTypes.stageTemplateId }).from(projectTypes).where(eq(projectTypes.id, parsed.projectTypeId)).limit(1);
+  if (!type) return { ok: false, error: "invalid_project_type" };
+  const { stageTemplateId } = type;
 
   const { projectId, firstStage } = await db.transaction(async (tx) => {
     const inserted = await tx
@@ -74,8 +74,12 @@ export async function createProject(input: z.infer<typeof projectSchema>): Promi
         name: parsed.name,
         description: parsed.description ?? null,
         type: parsed.type,
-        projectTypeId: parsed.projectTypeId ?? null,
+        projectTypeId: parsed.projectTypeId,
         genre: parsed.genre?.trim() || null,
+        legalBasis: parsed.legalBasis?.trim() || null,
+        contactPhone: parsed.contactPhone?.trim() || null,
+        contactNote: parsed.contactNote?.trim() || null,
+        fundingSource: parsed.fundingSource ?? null,
         externalCompanyId: parsed.externalCompanyId ?? null,
         curatorUserId: parsed.curatorUserId ?? me.id,
         startDate: parsed.startDate ?? null,
@@ -87,11 +91,13 @@ export async function createProject(input: z.infer<typeof projectSchema>): Promi
       })
       .returning({ id: projects.id });
     const pid = inserted[0].id;
+    const director = parsed.directorName?.trim();
+    if (director) await tx.insert(projectTeamMembers).values({ projectId: pid, role: "director", fullName: director });
 
     let first: { id: string; name: string; responsibleUserId: string | null } | null = null;
 
     // Tur şablonidan tartiblangan bosqiçlar zanjirini avtomatik quramiz.
-    if (parsed.projectTypeId && stageTemplateId) {
+    if (stageTemplateId) {
       const items = await tx
         .select()
         .from(stageTemplateItems)
@@ -155,7 +161,7 @@ export async function createProject(input: z.infer<typeof projectSchema>): Promi
     action: "project.created",
     entityType: "project",
     entityId: projectId,
-    newValue: { name: parsed.name, type: parsed.type, projectTypeId: parsed.projectTypeId ?? null },
+    newValue: { name: parsed.name, type: parsed.type, projectTypeId: parsed.projectTypeId },
   });
 
   // Birinçi (allaqaçon faol) bosqiçning mas'uliga xabar beramiz.
@@ -173,170 +179,6 @@ export async function createProject(input: z.infer<typeof projectSchema>): Promi
 
   revalidatePath("/projects");
   return { ok: true, id: projectId };
-}
-
-const milestoneSchema = z.object({
-  projectId: z.string().uuid(),
-  title: z.string().min(2).max(255),
-  description: z.string().nullable().optional(),
-  orderIndex: z.number().int().nonnegative().default(0),
-  deadline: z.string().nullable().optional(),
-  weight: z.number().int().positive().default(1),
-  paymentAmount: z.number().nullable().optional(),
-});
-
-export async function createMilestone(input: z.infer<typeof milestoneSchema>) {
-  const me = await requireProjectEditor();
-  const parsed = milestoneSchema.parse(input);
-  await db.insert(milestones).values({
-    projectId: parsed.projectId,
-    title: parsed.title,
-    description: parsed.description ?? null,
-    orderIndex: parsed.orderIndex,
-    deadline: parsed.deadline ?? null,
-    weight: parsed.weight,
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    paymentAmount: parsed.paymentAmount != null ? (parsed.paymentAmount as any) : null,
-  });
-  await recalcProjectProgress(parsed.projectId);
-  await logActivity({ userId: me.id, action: "milestone.created", entityType: "milestone", newValue: parsed });
-  revalidatePath(`/projects/${parsed.projectId}`);
-}
-
-export async function setMilestoneStatus(milestoneId: string, status: string) {
-  const me = await requireUser();
-  const row = await db.select().from(milestones).where(eq(milestones.id, milestoneId)).limit(1);
-  if (row.length === 0) throw new Error("not_found");
-  await db
-    .update(milestones)
-    .set({
-      status,
-      completedAt: status === "completed" ? new Date() : null,
-    })
-    .where(eq(milestones.id, milestoneId));
-  await recalcProjectProgress(row[0].projectId);
-  await logActivity({
-    userId: me.id,
-    action: "milestone.status_changed",
-    entityType: "milestone",
-    entityId: milestoneId,
-    newValue: { status },
-  });
-  revalidatePath(`/projects/${row[0].projectId}`);
-}
-
-export async function setMilestonePaymentStatus(milestoneId: string, paymentStatus: string) {
-  const me = await requireProjectEditor();
-  const row = await db.select().from(milestones).where(eq(milestones.id, milestoneId)).limit(1);
-  if (row.length === 0) return;
-  await db.update(milestones).set({ paymentStatus }).where(eq(milestones.id, milestoneId));
-  await logActivity({
-    userId: me.id,
-    action: "milestone.payment_changed",
-    entityType: "milestone",
-    entityId: milestoneId,
-    newValue: { paymentStatus },
-  });
-  revalidatePath(`/projects/${row[0].projectId}`);
-}
-
-
-/** Bosqiç jarayonini belgilaydi (0..100). Server qiymatni çeklaydi; mijozga heç qaçon işonilmaydi. */
-export async function setMilestoneProgress(milestoneId: string, progress: number) {
-  const me = await requireProjectEditor();
-  const value = Math.max(0, Math.min(100, Math.round(Number(progress) || 0)));
-  const row = await db.select().from(milestones).where(eq(milestones.id, milestoneId)).limit(1);
-  if (row.length === 0) throw new Error("not_found");
-  // Eski `status` maydonini mos holda saqlaymiz — uni hali öqiydigan boşqa qismlar izçil işlaşi uçun.
-  const status = value >= 100 ? "completed" : value > 0 ? "in_progress" : "pending";
-  await db
-    .update(milestones)
-    .set({
-      progress: value,
-      status,
-      completedAt: value >= 100 ? new Date() : null,
-    })
-    .where(eq(milestones.id, milestoneId));
-  await recalcProjectProgress(row[0].projectId);
-  await logActivity({
-    userId: me.id,
-    action: "milestone.progress_changed",
-    entityType: "milestone",
-    entityId: milestoneId,
-    newValue: { progress: value },
-  });
-  revalidatePath(`/projects/${row[0].projectId}`);
-}
-
-const updateMilestoneSchema = z.object({
-  title: z.string().min(1).max(255).optional(),
-  weight: z.number().int().positive().optional(),
-  deadline: z.string().nullable().optional(),
-  description: z.string().nullable().optional(),
-});
-export async function updateMilestone(
-  milestoneId: string,
-  input: z.infer<typeof updateMilestoneSchema>
-) {
-  const me = await requireProjectEditor();
-  const parsed = updateMilestoneSchema.parse(input);
-  const row = await db.select().from(milestones).where(eq(milestones.id, milestoneId)).limit(1);
-  if (row.length === 0) throw new Error("not_found");
-  await db
-    .update(milestones)
-    .set({
-      ...(parsed.title !== undefined && { title: parsed.title }),
-      ...(parsed.weight !== undefined && { weight: parsed.weight }),
-      ...(parsed.deadline !== undefined && { deadline: parsed.deadline }),
-      ...(parsed.description !== undefined && { description: parsed.description }),
-    })
-    .where(eq(milestones.id, milestoneId));
-  if (parsed.weight !== undefined) await recalcProjectProgress(row[0].projectId);
-  await logActivity({
-    userId: me.id,
-    action: "milestone.updated",
-    entityType: "milestone",
-    entityId: milestoneId,
-    newValue: parsed,
-  });
-  revalidatePath(`/projects/${row[0].projectId}`);
-}
-
-export async function deleteMilestone(milestoneId: string) {
-  // Bölim boşliği bosqiçlarni yarata, tahrirlay va qayta tartiblay oladi, ammo öçira OLMAYDI.
-  const me = await requireProjectEditor();
-  const row = await db.select().from(milestones).where(eq(milestones.id, milestoneId)).limit(1);
-  if (row.length === 0) return;
-  await db.delete(milestones).where(eq(milestones.id, milestoneId));
-  await recalcProjectProgress(row[0].projectId);
-  await logActivity({
-    userId: me.id,
-    action: "milestone.deleted",
-    entityType: "milestone",
-    entityId: milestoneId,
-  });
-  revalidatePath(`/projects/${row[0].projectId}`);
-}
-
-/** Loyiha bosqiçlariga yangi tartibni qöllaydi. orderedIds töliq röyxat bölişi şart. */
-export async function reorderMilestones(projectId: string, orderedIds: string[]) {
-  const me = await requireProjectEditor();
-  await db.transaction(async (tx) => {
-    for (let i = 0; i < orderedIds.length; i++) {
-      await tx
-        .update(milestones)
-        .set({ orderIndex: i })
-        .where(and(eq(milestones.id, orderedIds[i]), eq(milestones.projectId, projectId)));
-    }
-  });
-  await logActivity({
-    userId: me.id,
-    action: "milestone.reordered",
-    entityType: "project",
-    entityId: projectId,
-    newValue: { count: orderedIds.length },
-  });
-  revalidatePath(`/projects/${projectId}`);
 }
 
 /** Loyiha uçun qölda "töxtatib turiş" holatini yoqadi yoki öçiradi. */
@@ -538,92 +380,6 @@ export async function deleteProjectMessage(messageId: string) {
   revalidateMessageSurfaces(msg.projectId, msg.stageId);
 }
 
-// Topşiriladigan işlar (kontragent yuklamalari)
-export async function submitDeliverable(opts: {
-  projectId: string;
-  milestoneId?: string | null;
-  taskId?: string | null;
-  type: string;
-  message?: string | null;
-  file: File;
-}) {
-  const me = await requireUser();
-  await assertProjectAccess(me, opts.projectId);
-  const stored = await storeFile(opts.file, `deliverables/${opts.projectId}`);
-  const ins = await db
-    .insert(deliverables)
-    .values({
-      milestoneId: opts.milestoneId ?? null,
-      taskId: opts.taskId ?? null,
-      submittedByUserId: me.id,
-      type: opts.type,
-      fileUrl: stored.url,
-      fileName: stored.originalName,
-      fileSize: stored.size,
-      message: opts.message ?? null,
-    })
-    .returning({ id: deliverables.id });
-  await logActivity({
-    userId: me.id,
-    action: "deliverable.submitted",
-    entityType: "deliverable",
-    entityId: ins[0].id,
-    newValue: { milestoneId: opts.milestoneId, fileName: stored.originalName },
-  });
-  // Kuratorga xabar beramiz
-  const prj = await db.select().from(projects).where(eq(projects.id, opts.projectId)).limit(1);
-  if (prj.length > 0 && prj[0].curatorUserId) {
-    await notify({
-      userIds: [prj[0].curatorUserId],
-      type: "deliverable.submitted",
-      title: `New deliverable for ${prj[0].name}`,
-      message: opts.message ?? stored.originalName,
-      link: `/projects/${opts.projectId}`,
-      entityType: "deliverable",
-      entityId: ins[0].id,
-    });
-  }
-  revalidatePath(`/projects/${opts.projectId}`);
-  revalidatePath(`/contractor/projects/${opts.projectId}`);
-}
-
-export async function reviewDeliverable(deliverableId: string, status: "approved" | "revision_requested" | "rejected", adminFeedback?: string) {
-  const me = await requireUser();
-  if (!["direktor", "orinbosar", "koordinator", "bolim_boshligi", "bosh_mutaxassis", "yetakchi_mutaxassis", "mutaxassis", "hr"].includes(me.position)) throw new Error("forbidden");
-  await db
-    .update(deliverables)
-    .set({
-      status,
-      reviewedByUserId: me.id,
-      reviewedAt: new Date(),
-      adminFeedback: adminFeedback ?? null,
-    })
-    .where(eq(deliverables.id, deliverableId));
-  await logActivity({
-    userId: me.id,
-    action: "deliverable.reviewed",
-    entityType: "deliverable",
-    entityId: deliverableId,
-    newValue: { status, adminFeedback },
-  });
-  const d = await db.select().from(deliverables).where(eq(deliverables.id, deliverableId)).limit(1);
-  if (d.length > 0) {
-    // Havola topshiruvchi tomoniga mos: kontragent → /contractor/projects, xodim → /projects.
-    const [sub] = await db.select({ position: users.position }).from(users).where(eq(users.id, d[0].submittedByUserId)).limit(1);
-    await notify({
-      userIds: [d[0].submittedByUserId],
-      type: "deliverable.reviewed",
-      title: `Deliverable ${status}`,
-      message: adminFeedback ?? "",
-      link: sub?.position === "kontragent" ? `/contractor/projects` : `/projects`,
-      entityType: "deliverable",
-      entityId: deliverableId,
-    });
-  }
-  revalidatePath(`/projects`);
-  revalidatePath(`/contractor/projects`);
-}
-
 const MANAGERS = ["direktor", "orinbosar", "koordinator", "bolim_boshligi", "bosh_mutaxassis", "yetakchi_mutaxassis", "mutaxassis", "hr"] as const;
 
 // Loyihani butunlay öçiradi. Qaytarib bölmaydi → faqat yuqori rahbariyat uçun.
@@ -667,6 +423,10 @@ const updateProjectSchema = z.object({
   budgetCurrency: z.string().min(1).max(10).optional(),
   genre: z.string().max(40).nullable().optional(),
   currentStatus: z.string().max(5000).nullable().optional(),
+  legalBasis: z.string().max(5000).nullable().optional(),
+  contactPhone: z.string().max(100).nullable().optional(),
+  contactNote: z.string().max(255).nullable().optional(),
+  fundingSource: z.enum(["state", "sponsor"]).nullable().optional(),
 });
 export async function updateProject(id: string, input: z.infer<typeof updateProjectSchema>): Promise<ActionResult> {
   const me = await requireProjectEditor();
@@ -700,6 +460,10 @@ export async function updateProject(id: string, input: z.infer<typeof updateProj
       budget: parsed.budget != null ? (String(parsed.budget) as any) : null,
       budgetCurrency: parsed.budgetCurrency || "UZS",
       ...(parsed.genre !== undefined && { genre: parsed.genre?.trim() || null }),
+      ...(parsed.legalBasis !== undefined && { legalBasis: parsed.legalBasis?.trim() || null }),
+      ...(parsed.contactPhone !== undefined && { contactPhone: parsed.contactPhone?.trim() || null }),
+      ...(parsed.contactNote !== undefined && { contactNote: parsed.contactNote?.trim() || null }),
+      ...(parsed.fundingSource !== undefined && { fundingSource: parsed.fundingSource }),
       ...(parsed.currentStatus !== undefined && { currentStatus: parsed.currentStatus?.trim() || null }),
       updatedAt: new Date(),
     })

@@ -1,55 +1,53 @@
 import type { ReactNode } from "react";
-import { Heading } from "./Heading";
+import { cn } from "@/lib/utils";
+import { Line } from "./Line";
+
+/** Bundan uzun nom tor joyda kiçikroq harfda: uç qatordan oşmasin. */
+const LONG_TITLE = 22;
 
 /**
- * Sahifa sarlavhasi: chapga tekis (h1 markazda EMAS), öngda amallar (primary birinçi),
- * pastda ixtiyoriy asboblar qatori (segmented, filtrlar).
- *
- * Telefonda (qoidalar src/styles/ui.css, "Sahifa sarlavhasidagi amallar"):
- * - ro'yxat sahifasi (`back` yöq): amallar sarlavha bilan bir qatorda, "+" tugmasi faqat
- *   belgiga qisqaradi, şunda tugma alohida qatorda öngga osilib qolmaydi;
- * - kartoçka sahifasi (`back` bor): amallar sarlavha ostida; bir neçtasi butun kenglikda
- *   teng bölinadi.
+ * Sahifa sarlavhasi: çapda nom, öngda amallar, eng asosiy amal eng öngda. Nom aylanmaydi va
+ * kesilmaydi: uzun bölsa pastga davom etadi, tugmalar birinçi qator yonida qoladi. Joy tor bölsa
+ * (telefon, planşet) ikkinçi qator: çapda `subtitle`, öngda `status`. Keng joyda ikkalasi nom yonida.
  */
 export function PageHeader({
   title,
   subtitle,
+  status,
   back,
+  media,
   actions,
   tools,
+  className,
 }: {
-  title: ReactNode;
-  subtitle?: ReactNode;
+  title: string;
+  subtitle?: string;
+  status?: ReactNode;
   back?: ReactNode;
+  /** Nom oldidagi kiçik rasm: logotip yoki surat. */
+  media?: ReactNode;
   actions?: ReactNode;
+  /** Filtr yoki almaştirgiçlar: alohida qatorda, butun kenglikda. */
   tools?: ReactNode;
+  className?: string;
 }) {
-  const detail = Boolean(back);
   return (
-    <header className="mb-5 flex flex-col gap-4 sm:mb-6">
-      {/* Sarlavha kamida ~10rem oladi: amallar sığmasa ular keyingi qatorga ötadi, sarlavha
-          esa harflar ustuniga siqilmaydi. */}
-      <div className="flex flex-wrap items-start justify-between gap-3 sm:items-center">
-        <div className="flex min-w-0 grow basis-[10rem] items-start gap-2 sm:items-center">
-          {back}
-          <div className="min-w-0 flex-1">
-            {/* Telefonda qator töliq ishlatiladi (balance sarlavhani yarim kenglikda bölib qöyardi). */}
-            <Heading level={1} className="min-w-0 break-words leading-[1.3] max-sm:text-pretty sm:truncate">
-              {title}
-            </Heading>
-            {subtitle && <p className="mt-1 text-sm font-medium text-[var(--muted)]">{subtitle}</p>}
-          </div>
-        </div>
-        {actions && (
-          <div
-            data-header-actions={detail ? "stretch" : "compact"}
-            className="flex max-w-full flex-wrap items-center gap-2"
-          >
-            {actions}
-          </div>
-        )}
+    <header className={cn("@container mb-5 sm:mb-6", className)}>
+      <div className="flex items-start gap-2 sm:gap-4">
+        {back && <div className="-ml-3 -mr-1 shrink-0 sm:-mr-3">{back}</div>}
+        {media && <div className="mr-1 flex h-12 shrink-0 items-center">{media}</div>}
+        <h1 className="page-title" data-long={title.length > LONG_TITLE || undefined}>{title}</h1>
+        {status && <div className="hidden h-12 shrink-0 items-center @3xl:flex">{status}</div>}
+        {subtitle && <Line className="hidden max-w-60 shrink-0 leading-[48px] text-[var(--ink-2)] @3xl:block">{subtitle}</Line>}
+        {actions && <div className="ml-auto flex shrink-0 items-center gap-2">{actions}</div>}
       </div>
-      {tools && <div className="flex flex-wrap items-center gap-2">{tools}</div>}
+      {(status || subtitle) && (
+        <div className="mt-1 flex min-h-7 items-center justify-between gap-3 text-[var(--ink-2)] @3xl:hidden">
+          {subtitle && <Line>{subtitle}</Line>}
+          {status && <div className="shrink-0">{status}</div>}
+        </div>
+      )}
+      {tools && <div className="mt-4 flex flex-wrap items-center gap-2">{tools}</div>}
     </header>
   );
 }

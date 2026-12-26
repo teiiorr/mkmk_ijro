@@ -1,10 +1,12 @@
 import { useTranslations } from "next-intl";
-import { IconAlertTriangle as AlertTriangle, IconChevronRight as ChevronRight } from "@tabler/icons-react";
-import { Link } from "@/i18n/navigation";
+import { IconCircleCheck } from "@tabler/icons-react";
+import { EmptyState } from "@/components/empty-state";
 import { Card } from "@/components/ui-biib/Card";
+import { Line } from "@/components/ui-biib/Line";
+import { Rows, Row } from "@/components/ui-biib/Rows";
 import { Section } from "@/components/ui-biib/Section";
+import { moneyText } from "@/lib/money-text";
 import type { PayableRow } from "@/server/queries/finance";
-import { formatMoney } from "./format";
 
 /** Qabul qilinganidan keyin shuncha kundan oshsa — qizil (kechikkan toʻlov). */
 export const PAYABLE_AGING_DAYS = 30;
@@ -19,88 +21,54 @@ function remainingByCurrency(rows: PayableRow[]): { currency: string; amount: nu
 
 function PayableItem({ row, kind }: { row: PayableRow; kind: "accepted" | "upcoming" }) {
   const t = useTranslations("staffX.paymentsRegister");
+  const tr = useTranslations();
   const days = kind === "accepted" ? row.daysSinceCompleted : row.daysSinceSubmitted;
   const aged = kind === "accepted" && days != null && days > PAYABLE_AGING_DAYS;
-  const ageText =
+  const age =
     days == null
       ? null
       : kind === "accepted"
-        ? days === 0
-          ? t("acceptedToday")
-          : t("acceptedAgo", { days })
-        : days === 0
-          ? t("submittedToday")
-          : t("submittedAgo", { days });
-  const unpaid = t("unpaidAmount", { amount: formatMoney(row.remaining, row.currency) });
-
+        ? days === 0 ? t("acceptedToday") : t("acceptedAgo", { days })
+        : days === 0 ? t("submittedToday") : t("submittedAgo", { days });
   return (
-    <Link
-      href={`/projects/${row.projectId}/stages/${row.stageId}`}
-      className="group flex items-center gap-3 px-5 py-4 transition-colors hover:bg-[var(--surface-2)] sm:px-6"
-    >
-      <div className="min-w-0 flex-1 space-y-1">
-        <p className="break-words text-sm font-semibold text-[var(--ink)]">
-          {row.projectName}
-          <span className="font-normal text-[var(--ink-2)]">, {row.stageName}</span>
-        </p>
-        {row.studioName && <p className="truncate t-micro text-[var(--ink-3)]">{row.studioName}</p>}
-        <p className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-sm">
-          {aged && <AlertTriangle className="size-4 shrink-0 text-[var(--danger)]" aria-hidden />}
-          {ageText && (
-            <span className={aged ? "font-semibold text-[var(--danger)]" : "text-[var(--ink-3)]"}>{ageText}</span>
-          )}
-          {ageText && <span className="text-[var(--ink-3)]">,</span>}
-          <span className="break-words font-bold tabular-nums text-[var(--warning)]">{unpaid}</span>
-        </p>
-        <p className="t-micro tabular-nums text-[var(--ink-3)]">
-          {t("planned")}: {formatMoney(row.planned, row.currency)}, {t("paid")}: {formatMoney(row.paid, row.currency)}
-        </p>
-      </div>
-      <ChevronRight className="size-5 shrink-0 text-[var(--ink-3)] transition-transform group-hover:translate-x-0.5" aria-hidden />
-    </Link>
+    <Row href={`/projects/${row.projectId}/stages/${row.stageId}`}>
+      <span className="min-w-0 flex-1">
+        <span className="flex items-center justify-between gap-3">
+          <Line still className="font-semibold text-[var(--ink)]">{row.projectName}</Line>
+          <span className="shrink-0 font-semibold tabular-nums text-[var(--ink)]">{moneyText(tr, row.remaining, row.currency)}</span>
+        </span>
+        <Line className="text-[var(--ink-3)]">{[row.stageName, row.studioName, `${t("planned")}: ${moneyText(tr, row.planned, row.currency)}`, `${t("paid")}: ${moneyText(tr, row.paid, row.currency)}`].filter(Boolean).join(", ")}</Line>
+        {age && <Line className={aged ? "font-medium text-[var(--danger)]" : "text-[var(--ink-3)]"}>{age}</Line>}
+      </span>
+    </Row>
   );
 }
 
-function PayablesSection({
-  title,
-  hint,
-  rows,
-  kind,
-}: {
-  title: string;
-  hint: string;
-  rows: PayableRow[];
-  kind: "accepted" | "upcoming";
-}) {
+function PayablesSection({ title, hint, rows, kind }: { title: string; hint: string; rows: PayableRow[]; kind: "accepted" | "upcoming" }) {
   const t = useTranslations("staffX.paymentsRegister");
-  const totals = remainingByCurrency(rows);
-  const meta = (
-    <span className="flex flex-wrap items-center gap-x-3 gap-y-0.5">
-      <span className="text-[var(--ink-3)]">{rows.length}</span>
-      {totals.map((x) => (
-        <span key={x.currency} className="tabular-nums text-[var(--warning)]">
-          {formatMoney(x.amount, x.currency)}
-        </span>
-      ))}
-    </span>
-  );
+  const tr = useTranslations();
+  const total = remainingByCurrency(rows).map((x) => moneyText(tr, x.amount, x.currency)).join(", ");
   return (
-    <Section title={title} meta={meta}>
-      <p className="mb-3 t-small text-[var(--ink-3)]">{hint}</p>
-      {rows.length === 0 ? (
-        <Card solid className="py-10 text-center t-small text-[var(--ink-3)]">{t("empty")}</Card>
-      ) : (
-        <Card solid bare className="divide-y divide-[var(--line)]">
-          {rows.map((r) => (
-            <PayableItem key={r.stageId} row={r} kind={kind} />
-          ))}
-        </Card>
-      )}
+    <Section title={title} action={total ? <span className="font-semibold tabular-nums text-[var(--ink)]">{total}</span> : undefined}>
+      <Card>
+        {rows.length === 0 ? (
+          <EmptyState compact icon={IconCircleCheck} title={t(kind === "accepted" ? "acceptedNone" : "upcomingNone")} />
+        ) : (
+          <>
+            <Line className="mb-3 text-[var(--ink-3)]">{hint}</Line>
+            <Rows>
+              {rows.map((r) => (
+                <PayableItem key={r.stageId} row={r} kind={kind} />
+              ))}
+            </Rows>
+          </>
+        )}
+      </Card>
     </Section>
   );
 }
 
-/** "Toʻlanishi kerak": qabul qilingan, ammo toʻliq toʻlanmagan bosqichlar va kutilayotgan majburiyatlar. */
+/** Tölaniş kerak bölgan bosqiçlar: qabul qilinganlari va qabul qilinişini kutayotganlari. */
 export function PayablesList({ accepted, upcoming }: { accepted: PayableRow[]; upcoming: PayableRow[] }) {
   const t = useTranslations("staffX.paymentsRegister");
   return (

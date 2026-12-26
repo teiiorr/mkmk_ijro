@@ -36,7 +36,8 @@ function assertWeekStart(weekStart: string) {
  * Hafta oynasi: [weekStart, weekStart + 7) Asia/Tashkent.
  *  - Holat koʻrsatkichlari (activeProjects … pendingRequests) CHAQIRUV paytidagi holat:
  *    "bugun" = hozirgi Toshkent sanasi. Dushanba ertalabki worker uchun bu — hafta yakuni.
- *  - Hodisalar (stagesCompleted, tasksCreated/Completed, paidUzs, newProjects) — oyna ichida.
+ *  - Hodisalar (stagesCompleted, paidUzs, newProjects) — oyna ichida.
+ * Oʻchirilgan loyihalar (deleted_at) hech qaysi sonda qatnashmaydi.
  */
 export async function computeWeeklyMetrics(db: WeeklyDb, weekStart: string): Promise<WeeklyMetrics> {
   assertWeekStart(weekStart);
@@ -50,34 +51,32 @@ export async function computeWeeklyMetrics(db: WeeklyDb, weekStart: string): Pro
     )
     SELECT
       (SELECT count(*) FROM projects p
-        WHERE p.status NOT IN ('completed', 'cancelled')
+        WHERE p.deleted_at IS NULL
+          AND p.status NOT IN ('completed', 'cancelled')
           AND p.status_override IS DISTINCT FROM 'on_hold')::int AS active_projects,
       (SELECT count(*) FROM project_stages s
+        JOIN projects p ON p.id = s.project_id AND p.deleted_at IS NULL
         WHERE s.status = 'active' AND s.planned_deadline < b.td)::int AS overdue_stages,
       (SELECT count(*) FROM project_stages s
+        JOIN projects p ON p.id = s.project_id AND p.deleted_at IS NULL
         WHERE s.status = 'active' AND s.planned_deadline BETWEEN b.td AND b.td + 7)::int AS due_soon_stages,
-      (SELECT count(*) FROM task_assignees ta
-        JOIN tasks t ON t.id = ta.task_id
-        WHERE ta.status IN ('todo', 'in_progress', 'rejected')
-          AND t.status <> 'completed'
-          AND t.deadline IS NOT NULL
-          AND (t.deadline AT TIME ZONE 'Asia/Tashkent')::date < b.td)::int AS overdue_tasks,
       (SELECT count(*) FROM project_stages s
-        JOIN projects p ON p.id = s.project_id
+        JOIN projects p ON p.id = s.project_id AND p.deleted_at IS NULL
         WHERE s.status = 'active' AND s.review_status = 'submitted'
           AND p.external_company_id IS NOT NULL)::int AS review_queue,
-      (SELECT count(*) FROM stage_requests r WHERE r.status = 'pending')::int AS pending_requests,
+      (SELECT count(*) FROM stage_requests r
+        JOIN projects p ON p.id = r.project_id AND p.deleted_at IS NULL
+        WHERE r.status = 'pending')::int AS pending_requests,
       (SELECT count(*) FROM project_stages s
+        JOIN projects p ON p.id = s.project_id AND p.deleted_at IS NULL
         WHERE s.completed_at >= b.ws AND s.completed_at < b.we)::int AS stages_completed,
-      (SELECT count(*) FROM tasks t
-        WHERE t.created_at >= b.ws AND t.created_at < b.we)::int AS tasks_created,
-      (SELECT count(*) FROM tasks t
-        WHERE t.completed_at >= b.ws AND t.completed_at < b.we)::int AS tasks_completed,
       (SELECT coalesce(sum(sp.amount), 0) FROM stage_payments sp
+        JOIN project_stages s ON s.id = sp.stage_id
+        JOIN projects p ON p.id = s.project_id AND p.deleted_at IS NULL
         WHERE sp.status = 'paid' AND sp.currency = 'UZS'
           AND sp.paid_at >= b.ws AND sp.paid_at < b.we)::text AS paid_uzs,
       (SELECT count(*) FROM projects p
-        WHERE p.created_at >= b.ws AND p.created_at < b.we)::int AS new_projects
+        WHERE p.deleted_at IS NULL AND p.created_at >= b.ws AND p.created_at < b.we)::int AS new_projects
     FROM b
   `);
   const r = rowsOf<Record<string, unknown>>(res)[0] ?? {};
@@ -89,12 +88,9 @@ export async function computeWeeklyMetrics(db: WeeklyDb, weekStart: string): Pro
     activeProjects: n(r.active_projects),
     overdueStages: n(r.overdue_stages),
     dueSoonStages: n(r.due_soon_stages),
-    overdueTasks: n(r.overdue_tasks),
     reviewQueue: n(r.review_queue),
     pendingRequests: n(r.pending_requests),
     stagesCompleted: n(r.stages_completed),
-    tasksCreated: n(r.tasks_created),
-    tasksCompleted: n(r.tasks_completed),
     paidUzs: n(r.paid_uzs),
     newProjects: n(r.new_projects),
   };

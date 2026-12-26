@@ -8,13 +8,9 @@ import { requireUser } from "@/lib/session";
 import { logActivity } from "@/lib/audit";
 import { type ActionResult } from "@/lib/action-result";
 import { isOwner } from "@/lib/permissions/owner";
-import { viewableTasksCond } from "@/server/queries/task-access";
-import { getWeeklyDepartmentTasks, type WeeklyDepartmentTasks } from "@/server/queries/weekly-brief";
 import { ensureSnapshot } from "@/lib/reports/weekly-snapshot";
 import {
   canEditWeeklySummary,
-  canViewWeeklyBrief,
-  THROUGHPUT_METRICS,
   isIsoDay,
   lastCompletedWeekStart,
   parseWeekParam,
@@ -62,31 +58,4 @@ export async function saveWeeklySummary(input: { weekStart: string; note: string
   });
   revalidatePath("/reports/weekly");
   return { ok: true };
-}
-
-const departmentTasksSchema = z.object({
-  weekStart: z.string().refine((v) => isIsoDay(v) && weekStartOf(v) === v),
-  departmentId: z.string().uuid().nullable(),
-  metric: z.enum(THROUGHPUT_METRICS),
-});
-
-/**
- * Haftalik brifingdagi "Boʻlimlar kesimida" jadvali: raqam bosilganda shu boʻlim va ustun
- * boʻyicha topshiriqlar roʻyxati. Jadval kabi faqat koʻruvchi ocha oladigan topshiriqlar.
- */
-export async function listWeeklyDepartmentTasks(input: {
-  weekStart: string;
-  departmentId: string | null;
-  metric: string;
-}): Promise<ActionResult<WeeklyDepartmentTasks>> {
-  const me = await requireUser();
-  if (!canViewWeeklyBrief(me.position, isOwner(me.email))) return { ok: false, error: "forbidden" };
-  const parsed = departmentTasksSchema.safeParse(input);
-  if (!parsed.success) return { ok: false, error: "invalid" };
-  const { weekStart, departmentId, metric } = parsed.data;
-  if (parseWeekParam(weekStart) !== weekStart) return { ok: false, error: "invalid" };
-
-  const visible = await viewableTasksCond(me);
-  const data = await getWeeklyDepartmentTasks(weekStart, departmentId, metric, visible);
-  return { ok: true, ...data };
 }

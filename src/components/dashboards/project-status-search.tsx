@@ -1,10 +1,16 @@
 "use client";
 import { useMemo, useState } from "react";
-import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { IconSearch as Search, IconClipboardText as Board } from "@tabler/icons-react";
-import { StatusTag, type StatusTone } from "@/components/ui/status-tag";
+import { IconArrowRight, IconSearch } from "@tabler/icons-react";
+import { Link } from "@/i18n/navigation";
+import { Card } from "@/components/ui-biib/Card";
+import { Button } from "@/components/ui-biib/Button";
+import { Input } from "@/components/ui-biib/Input";
+import { Rows, Row, RowText } from "@/components/ui-biib/Rows";
+import { Status } from "@/components/ui-biib/Status";
 import type { DerivedStatus } from "@/lib/projects/progress";
+import { latestProcessLine } from "@/lib/projects/process";
+import { PROJECT_STATUS_TONE } from "@/lib/projects/status-tone";
 import { matchesLayoutQuery } from "@/lib/search-layout";
 
 export type ProjectStatusRow = {
@@ -14,76 +20,73 @@ export type ProjectStatusRow = {
   status: DerivedStatus;
 };
 
-const TONE: Record<DerivedStatus, StatusTone> = {
-  completed: "green",
-  in_progress: "amber",
-  on_hold: "red",
-  not_started: "muted",
-};
+/** Avval bir ekranga sigʻadigan qism, keyin tugma bilan yana shuncha. Ichki skroll yoʻq. */
+const FIRST = 5;
+const STEP = 15;
 
 export function ProjectStatusSearch({ projects }: { projects: ProjectStatusRow[] }) {
   const t = useTranslations();
   const [q, setQ] = useState("");
+  const [visible, setVisible] = useState(FIRST);
   const term = q.trim();
 
   const rows = useMemo(() => {
-    if (term) {
-      return projects.filter(
-        (p) => matchesLayoutQuery(p.name, term) || matchesLayoutQuery(p.currentStatus ?? "", term),
-      );
-    }
-    // Standart köriniş: faqat joriy holat izohi mavjud loyihalar.
-    return projects.filter((p) => (p.currentStatus ?? "").trim() !== "");
+    if (!term) return projects.filter((p) => latestProcessLine(p.currentStatus));
+    return projects.filter(
+      (p) => matchesLayoutQuery(p.name, term) || matchesLayoutQuery(p.currentStatus ?? "", term),
+    );
   }, [projects, term]);
 
+  const shown = rows.slice(0, visible);
+  const left = rows.length - shown.length;
+
   return (
-    <div className="space-y-3">
-      <div className="relative">
-        <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-[var(--subtle)]" />
-        <input
+    <Card>
+      <div className="relative mb-4">
+        <IconSearch className="pointer-events-none absolute left-3.5 top-1/2 size-5 -translate-y-1/2 text-[var(--ink-3)]" aria-hidden />
+        <Input
+          type="search"
           value={q}
-          onChange={(e) => setQ(e.target.value)}
+          onChange={(e) => {
+            setQ(e.target.value);
+            setVisible(FIRST);
+          }}
           placeholder={t("dashboard.currentStatus.search")}
-          className="h-11 w-full rounded-2xl border border-[var(--input)] bg-[var(--surface-1)] pl-10 pr-3 text-[15px] text-[var(--foreground)] placeholder:text-[var(--subtle)] transition-colors focus-visible:border-[var(--primary)] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[var(--primary-glow)]"
+          aria-label={t("dashboard.currentStatus.search")}
+          enterKeyHint="search"
+          autoComplete="off"
+          className="pl-11"
         />
       </div>
 
       {rows.length === 0 ? (
-        <p className="py-8 text-center text-sm text-[var(--muted)]">
+        <p className="py-6 text-center t-small text-[var(--ink-3)]">
           {term ? t("common.noResults") : t("dashboard.currentStatus.empty")}
         </p>
       ) : (
-        <div className="max-h-[440px] space-y-2 overflow-y-auto pr-1">
-          {rows.map((p) => (
-            <Link
-              key={p.id}
-              href={`/projects/${p.id}`}
-              className="block rounded-xl border border-[var(--border)] bg-[var(--surface-1)] p-3.5 transition-colors hover:border-[var(--border-strong)] hover:bg-[var(--surface-2)]"
-            >
-              <div className="flex items-start justify-between gap-2">
-                <p className="min-w-0 flex-1 truncate font-semibold">{p.name}</p>
-                <StatusTag tone={TONE[p.status]} className="shrink-0">
-                  {t(`projects.derivedStatus.${p.status}` as "projects.derivedStatus.in_progress")}
-                </StatusTag>
-              </div>
-              {p.currentStatus?.trim() ? (
-                <p className="mt-1.5 line-clamp-3 whitespace-pre-wrap break-words text-[13px] leading-relaxed text-[var(--muted)]">
-                  {p.currentStatus}
-                </p>
-              ) : (
-                <p className="mt-1.5 text-[13px] italic text-[var(--subtle)]">{t("dashboard.currentStatus.notSet")}</p>
-              )}
-            </Link>
+        <Rows>
+          {shown.map((p) => (
+            <Row key={p.id} href={`/projects/${p.id}`}>
+              <RowText
+                title={p.name}
+                sub={latestProcessLine(p.currentStatus) ?? t("dashboard.currentStatus.notSet")}
+                status={<Status tone={PROJECT_STATUS_TONE[p.status]}>{t(`projects.derivedStatus.${p.status}`)}</Status>}
+              />
+            </Row>
           ))}
-        </div>
+        </Rows>
       )}
 
-      {!term && rows.length > 0 && (
-        <p className="flex items-center gap-1.5 text-xs text-[var(--muted)]">
-          <Board className="size-3.5" />
-          {t("dashboard.currentStatus.count", { n: rows.length })}
-        </p>
-      )}
-    </div>
+      <div className="mt-4 flex flex-wrap items-center justify-end gap-2">
+        {left > 0 && (
+          <Button variant="ghost" size="40" onClick={() => setVisible((v) => v + STEP)}>
+            {t("dashboard.currentStatus.more", { n: Math.min(STEP, left) })}
+          </Button>
+        )}
+        <Button asChild variant="glass" size="40" icon={IconArrowRight} iconPosition="end">
+          <Link href="/projects" aria-label={`${t("common.all")}: ${t("nav.projects")}`}>{t("common.all")}</Link>
+        </Button>
+      </div>
+    </Card>
   );
 }

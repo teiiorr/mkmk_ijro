@@ -1,24 +1,26 @@
-import { IconInbox as Inbox, type Icon as TablerIcon } from "@tabler/icons-react";
+import { IconInbox, type Icon as TablerIcon } from "@tabler/icons-react";
+import { cn } from "@/lib/utils";
 
+/** Hali maʼlumot yöq joy: belgi, nima ekani va keyingi qadam. `compact`: karta içidagi kiçik körinişi. */
 export function EmptyState({
-  icon: Icon = Inbox,
+  icon: Icon = IconInbox,
   title,
   description,
   action,
+  compact,
 }: {
   icon?: TablerIcon;
   title: string;
   description?: string;
   action?: React.ReactNode;
+  compact?: boolean;
 }) {
   return (
-    <div className="flex flex-col items-center px-6 py-16 text-center">
-      <div className="mb-4 grid size-14 place-items-center rounded-[var(--radius-card)] bg-[var(--surface-2)]">
-        <Icon className="size-7 text-[var(--ink-3)]" stroke={1.75} />
-      </div>
-      <h3 className="t-h3 text-[var(--ink)]">{title}</h3>
-      {description && <p className="mt-1.5 max-w-md t-body text-[var(--ink-2)]">{description}</p>}
-      {action && <div className="mt-5">{action}</div>}
+    <div className={cn("flex flex-col items-center gap-2 text-center", compact ? "py-4" : "px-4 py-14")}>
+      <Icon aria-hidden className={cn("text-[var(--accent-text)]", compact ? "size-8" : "size-12")} stroke={1.5} />
+      <p className={compact ? "text-[var(--ink-2)]" : "t-h3 text-[var(--ink)]"}>{title}</p>
+      {description && <p className="max-w-md text-[var(--ink-2)]">{description}</p>}
+      {action && <div className="mt-3">{action}</div>}
     </div>
   );
 }

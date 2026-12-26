@@ -18,7 +18,6 @@ import {
   parseWeekParam,
   recentWeekStarts,
   shortDay,
-  sparklinePath,
   tashkentDayOf,
   tashkentIsoWeekday,
   tashkentToday,
@@ -116,10 +115,10 @@ describe("Tashkent calendar helpers", () => {
 describe("metrics", () => {
   it("normalizes jsonb metrics defensively", () => {
     expect(normalizeMetrics(null)).toEqual(EMPTY_METRICS);
-    const m = normalizeMetrics({ activeProjects: "12", paidUzs: 1500000.5, overdueTasks: "x", extra: 1 });
+    const m = normalizeMetrics({ activeProjects: "12", paidUzs: 1500000.5, overdueStages: "x", extra: 1 });
     expect(m.activeProjects).toBe(12);
     expect(m.paidUzs).toBe(1500000.5);
-    expect(m.overdueTasks).toBe(0);
+    expect(m.overdueStages).toBe(0);
     expect(m).not.toHaveProperty("extra");
     expect(normalizeMetrics('{"reviewQueue":4}').reviewQueue).toBe(4);
     expect(normalizeMetrics("not json")).toEqual(EMPTY_METRICS);
@@ -144,20 +143,10 @@ describe("metrics", () => {
     expect(metricDelta(4, 3, "neutral")?.tone).toBe("neutral");
   });
 
-  it("defines the 7 KPI tiles with only paidUzs as money", () => {
-    expect(KPI_TILES).toHaveLength(7);
+  it("defines the 6 KPI tiles with only paidUzs as money", () => {
+    expect(KPI_TILES).toHaveLength(6);
     expect(KPI_TILES.filter((k) => k.money).map((k) => k.key)).toEqual(["paidUzs"]);
     expect(KPI_TILES.filter((k) => !k.pointInTime).map((k) => k.key)).toEqual(["paidUzs"]);
-  });
-
-  it("builds sparkline paths only with 2+ points", () => {
-    expect(sparklinePath([], 100, 28)).toBeNull();
-    expect(sparklinePath([4], 100, 28)).toBeNull();
-    const p = sparklinePath([0, 10], 100, 20, 0)!;
-    expect(p.line).toBe("M0 20 L100 0");
-    expect(p.area).toBe("M0 20 L100 0 L100 20 L0 20 Z");
-    // flat series sits in the middle
-    expect(sparklinePath([3, 3, 3], 100, 20, 0)!.line).toBe("M0 10 L50 10 L100 10");
   });
 
   it("formats numbers locale-independently", () => {

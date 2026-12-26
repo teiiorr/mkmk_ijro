@@ -1,7 +1,7 @@
 "use client";
 import { useTranslations } from "next-intl";
 import { IconMoon as Moon, IconSun as Sun } from "@tabler/icons-react";
-import { useTheme } from "./theme-provider";
+import { useTheme } from "@/lib/use-theme";
 import { cn } from "@/lib/utils";
 
 export function ThemeToggle({ className }: { className?: string }) {
@@ -28,7 +28,7 @@ export function ThemeToggle({ className }: { className?: string }) {
         )}
       >
         {isDark ? (
-          <Moon className="size-4 text-[var(--tint)]" />
+          <Moon className="size-4 text-[var(--accent-text)]" />
         ) : (
           <Sun className="size-4 text-[var(--warning)]" />
         )}

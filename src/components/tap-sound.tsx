@@ -4,9 +4,9 @@ import { useEffect } from "react";
 
 /**
  * Tap tovushi — yumshoq, xotirjam "tomchi" (660→440 Hz sine glide, past ovoz, ~0.18s).
- * Faqat interaktiv elementlarda (tugma, havola, nav, checkbox) chalinadi, debounce bilan,
- * bezovta qilmaydi. localStorage "ijro_tap_sound"="off" bilan oʻchiriladi. Birinchi
- * foydalanuvchi harakatidan keyin AudioContext yaratiladi (autoplay siyosati).
+ * Faqat haqiqiy bosişda (click) çalinadi: skroll boşlanişida ovoz yöq. localStorage
+ * "ijro_tap_sound"="off" bilan oʻçiriladi. AudioContext birinçi bosişdan keyin yaratiladi
+ * (autoplay siyosati), "ambient" turi iPhone'ning ovozsiz tugmasiga böysunadi.
  */
 export function TapSound() {
   useEffect(() => {
@@ -25,6 +25,8 @@ export function TapSound() {
         const Ctor = window.AudioContext ?? (window as WindowWithWebkit).webkitAudioContext;
         if (!Ctor) return null;
         try {
+          const session = (navigator as Navigator & { audioSession?: { type: string } }).audioSession;
+          if (session) session.type = "ambient";
           ctx = new Ctor();
         } catch {
           return null;
@@ -53,8 +55,7 @@ export function TapSound() {
 
     const INTERACTIVE = 'button, a[href], [role="button"], .ui-button, label, summary, input[type="checkbox"], input[type="radio"], [data-tap-sound]';
     let last = 0;
-    const onDown = (e: PointerEvent) => {
-      if (e.pointerType === "mouse" && e.button !== 0) return;
+    const onClick = (e: MouseEvent) => {
       const t = e.timeStamp;
       if (t - last < 60) return;
       const el = e.target as Element | null;
@@ -63,8 +64,8 @@ export function TapSound() {
       play();
     };
 
-    document.addEventListener("pointerdown", onDown, { capture: true, passive: true });
-    return () => document.removeEventListener("pointerdown", onDown, { capture: true });
+    document.addEventListener("click", onClick, true);
+    return () => document.removeEventListener("click", onClick, true);
   }, []);
 
   return null;

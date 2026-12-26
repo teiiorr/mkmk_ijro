@@ -1,15 +1,12 @@
 import { redirect } from "next/navigation";
 import { getLocale, getTranslations } from "next-intl/server";
-import { IconDownload as Download, IconInfoCircle as InfoCircle } from "@tabler/icons-react";
 import { requireUser } from "@/lib/session";
 import { isOwner } from "@/lib/permissions/owner";
 import { formatDate } from "@/lib/dates";
 import { localizeName } from "@/lib/names";
-import { cn } from "@/lib/utils";
-import { PageHeader } from "@/components/ui-biib/PageHeader";
+import { ReportHeader } from "@/components/staff/weekly-brief/report-header";
 import { Section } from "@/components/ui-biib/Section";
-import { Card } from "@/components/ui-biib/Card";
-import { Button } from "@/components/ui-biib/Button";
+import { Stats } from "@/components/ui-biib/Stats";
 import {
   canViewSlippage,
   parseSlippageFilters,
@@ -54,72 +51,39 @@ export default async function SlippageReportPage({ searchParams }: { searchParam
   const avgSlip = withSlip.length ? round1(withSlip.reduce((a, r) => a + (r.slipDays ?? 0), 0) / withSlip.length) : null;
   const overallShare = sharePercent(totalReschedules > 0 ? studioReschedules / totalReschedules : null);
 
-  const avgDisplay = avgSlip == null ? "—" : avgSlip > 0 ? `+${avgSlip}` : avgSlip < 0 ? `−${Math.abs(avgSlip)}` : "0";
-  const slipTone = slipped > 0 ? "text-[var(--danger)]" : "text-[var(--ink)]";
-  const avgTone =
-    avgSlip != null && avgSlip > 14 ? "text-[var(--danger)]" : avgSlip != null && avgSlip > 0 ? "text-[var(--warning)]" : "text-[var(--ink)]";
+  const avgDisplay = avgSlip == null ? null : avgSlip > 0 ? `+${avgSlip}` : avgSlip < 0 ? `−${Math.abs(avgSlip)}` : "0";
 
   return (
     <div>
-      <PageHeader
-        title={t("title")}
-        actions={
-          <Button asChild variant="glass" size="40" icon={Download}>
-            {/* API marshruti — locale prefiksisiz, oddiy <a> */}
-            <a href={exportHref}>{t("export")}</a>
-          </Button>
-        }
-        tools={<SlippageFilters
+      <ReportHeader exportHref={exportHref} exportLabel={t("export")}>
+        <SlippageFilters
           types={options.types}
           studios={options.studios}
           curators={options.curators.map((c) => ({ id: c.id, name: localizeName(c.name, locale) }))}
-        />}
-      />
+        />
+      </ReportHeader>
 
       <div className="flex min-w-0 flex-col gap-8 lg:gap-12">
-        <div className="space-y-3">
-          <p className="flex flex-wrap items-center gap-x-6 gap-y-1.5 t-small text-[var(--ink-2)]">
-            <span>
-              {t("kpiSlipped")}: <span className={cn("font-bold tabular-nums", slipTone)}>{slipped}</span>
-            </span>
-            <span>
-              {t("kpiAvgSlip")}: <span className={cn("font-bold tabular-nums", avgTone)}>{avgDisplay}</span>
-            </span>
-            <span>
-              {t("kpiReschedules")}: <span className="font-bold tabular-nums text-[var(--ink)]">{totalReschedules}</span>
-            </span>
-            <span>
-              {t("studioShare")}:{" "}
-              <span className="font-bold tabular-nums text-[var(--ink)]">{overallShare == null ? "—" : `${overallShare}%`}</span>
-            </span>
-          </p>
+        <Stats
+          items={[
+            { label: t("kpiSlipped"), value: String(slipped), tone: slipped > 0 ? "danger" : undefined },
+            { label: t("kpiAvgSlip"), value: avgDisplay, tone: avgSlip == null || avgSlip <= 0 ? undefined : avgSlip > 14 ? "danger" : "warning" },
+            { label: t("kpiReschedules"), value: String(totalReschedules) },
+            { label: t("studioShare"), value: overallShare == null ? null : `${overallShare}%` },
+          ]}
+        />
 
-          {report.trackingSince && (
-            <p className="flex items-start gap-1.5 t-small text-[var(--ink-3)]">
-              <InfoCircle className="mt-0.5 size-4 shrink-0" aria-hidden />
-              <span className="min-w-0 break-words">{t("trackingSince", { date: formatDate(report.trackingSince, locale) })}</span>
-            </p>
-          )}
-        </div>
-
-        <Section title={t("projectsTitle")} headingLevel={2}>
-          <Card solid>
-            <p className="mb-4 t-small text-[var(--ink-3)]">{t("projectsHint")}</p>
-            <SlippageTable rows={rows} />
-          </Card>
+        <Section title={t("projectsTitle")}>
+          <SlippageTable rows={rows} />
+          {report.trackingSince && <p className="mt-3 text-[var(--ink-3)]">{t("trackingSince", { date: formatDate(report.trackingSince, locale) })}</p>}
         </Section>
 
-        <Section title={t("studiosTitle")} headingLevel={2}>
-          <Card solid>
-            <StudioSlipTable rows={report.studios} />
-          </Card>
+        <Section title={t("studiosTitle")}>
+          <StudioSlipTable rows={report.studios} />
         </Section>
 
-        <Section title={t("benchmarkTitle")} headingLevel={2}>
-          <Card solid>
-            <p className="mb-4 t-small text-[var(--ink-3)]">{t("benchmarkHint")}</p>
-            <StageDurationBenchmark rows={report.benchmarks} />
-          </Card>
+        <Section title={t("benchmarkTitle")}>
+          <StageDurationBenchmark rows={report.benchmarks} />
         </Section>
       </div>
     </div>

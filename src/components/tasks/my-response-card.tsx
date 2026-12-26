@@ -2,15 +2,18 @@
 import { useRef, useState, useTransition } from "react";
 import { useTranslations, useLocale } from "next-intl";
 import { toast } from "sonner";
-import { Card } from "@/components/ui/card";
-import { Textarea } from "@/components/ui/textarea";
-import { FileInput } from "@/components/ui/file-input";
-import { Button } from "@/components/ui/button";
+import { IconPencil, IconSend2, IconX } from "@tabler/icons-react";
+import { FileRow } from "@/components/files/file-list";
 import { useConfirm } from "@/components/ui/confirm-dialog";
-import { IconRosetteDiscountCheck as BadgeCheck, IconFileText as FileText, IconX as X } from "@tabler/icons-react";
+import { FileInput } from "@/components/ui/file-input";
+import { Button } from "@/components/ui-biib/Button";
+import { Card } from "@/components/ui-biib/Card";
+import { Field } from "@/components/ui-biib/Field";
+import { Section } from "@/components/ui-biib/Section";
+import { Status, type StatusTone } from "@/components/ui-biib/Status";
+import { Textarea } from "@/components/ui-biib/Textarea";
 import { submitTaskResponse, withdrawTaskResponse } from "@/server/actions/tasks";
 import { formatDateTime } from "@/lib/dates";
-import { DeadlineRequestDialog } from "@/components/staff/task-edit/deadline-request-dialog";
 
 type Props = {
   taskId: string;
@@ -19,17 +22,13 @@ type Props = {
   responseFileUrl: string | null;
   responseFileName: string | null;
   responseSubmittedAt: Date | string | null;
-  /** Current deadline as a Tashkent calendar date ('YYYY-MM-DD'); enables the extension request. */
-  deadlineDate?: string | null;
-  /** The viewer's own pending deadline-extension request, if any. */
-  pendingDeadlineRequest?: { id: string; requestedDate: string; reason: string } | null;
-  /** Topşiriq boşqa ijroçi bajargani uçun yopilgan: javob endi kutilmaydi. */
+  /** Topşiriq yopilgan: javob endi kutilmaydi. */
   taskClosed?: boolean;
   /** Serverda LibreOffice bor: Word, PowerPoint, Excel ham PDF'ga aylanadi (rasmlar doim). */
   convertsOffice?: boolean;
 };
 
-export function MyResponseCard({ taskId, myStatus, responseText, responseFileUrl, responseFileName, responseSubmittedAt, deadlineDate, pendingDeadlineRequest, taskClosed = false, convertsOffice = false }: Props) {
+export function MyResponseCard({ taskId, myStatus, responseText, responseFileUrl, responseFileName, responseSubmittedAt, taskClosed = false, convertsOffice = false }: Props) {
   const t = useTranslations();
   const locale = useLocale();
   const [text, setText] = useState("");
@@ -92,7 +91,6 @@ export function MyResponseCard({ taskId, myStatus, responseText, responseFileUrl
     });
   }
 
-  const fmt = (d: Date | string | null) => (d ? formatDateTime(d, locale) : "—");
   const closedForMe = taskClosed && myStatus !== "completed";
   // Rad etilganda server ijroçini darhol in_progress holatiga qaytaradi (yangi javob yozsin), eski
   // javob esa saqlanadi. Javobi bor, lekin tekşiruvda ham, qabul qilingan ham emas: qaytarilgan.
@@ -100,94 +98,60 @@ export function MyResponseCard({ taskId, myStatus, responseText, responseFileUrl
   // Tekşiruvdagi javobni ijroçi tahrirlaşi (toldiriş) yoki qaytarib olişi mumkin; qabul qilingani yopiq.
   const reviewing = !!responseSubmittedAt && myStatus === "under_review" && !closedForMe;
   const keptFile = editing && !!responseSubmittedAt && !!responseFileUrl && !dropFile;
+  const status: { tone: StatusTone; label: string } | null =
+    myStatus === "completed"
+      ? { tone: "success", label: t("tasks.response.approved") }
+      : myStatus === "under_review"
+        ? { tone: "warning", label: t("tasks.response.underReview") }
+        : returned
+          ? { tone: "danger", label: t("tasks.review.returned") }
+          : null;
 
   return (
-    <Card className="overflow-hidden">
-      <div className="px-7 pt-6 pb-4 flex items-center justify-between">
-        <h3 className="text-lg font-bold tracking-tight">{t("tasks.response.title")}</h3>
-        {myStatus === "completed" && (
-          <span className="inline-flex items-center gap-1.5 text-sm font-medium text-[var(--success)]">
-            <BadgeCheck className="size-4" /> {t("tasks.response.approved")}
-          </span>
-        )}
-        {myStatus === "under_review" && (
-          <span className="inline-flex items-center gap-1.5 text-sm font-medium text-[var(--warning)]">
-            {t("tasks.response.underReview")}
-          </span>
-        )}
-        {returned && (
-          <span className="inline-flex items-center gap-1.5 text-sm font-medium text-[var(--danger)]">
-            {t("tasks.response.rejected")}
-          </span>
-        )}
-      </div>
-
-      <div className="px-7 pb-6 space-y-3">
+    <Section title={t("tasks.response.title")} action={status && <Status tone={status.tone}>{status.label}</Status>}>
+      <Card className="flex flex-col gap-4">
         {responseSubmittedAt && !editing ? (
-          <div className="space-y-2">
-            <p className="text-[15px] whitespace-pre-wrap leading-relaxed">{responseText}</p>
+          <>
+            <div>
+              <p className="whitespace-pre-wrap text-[var(--ink)] [overflow-wrap:anywhere]">{responseText}</p>
+              <p className="t-small mt-1 tabular-nums text-[var(--ink-3)]">{formatDateTime(responseSubmittedAt, locale)}</p>
+            </div>
             {responseFileUrl && (
-              <a href={responseFileUrl} className="inline-flex items-center gap-2 text-sm text-[var(--primary)] hover:underline">
-                <FileText className="size-4" /> {responseFileName ?? "Fayl"}
-              </a>
+              <ul>
+                <FileRow href={responseFileUrl} name={responseFileName ?? t("common.file")} />
+              </ul>
             )}
-            <p className="text-[12px] text-[var(--muted)] tabular">{fmt(responseSubmittedAt)}</p>
-            {returned && !closedForMe && (
-              <Button variant="outline" onClick={startEditing}>{t("tasks.response.resubmitBtn")}</Button>
-            )}
-            {reviewing && (
-              <div className="flex flex-wrap items-center gap-2 pt-1">
-                <Button variant="outline" disabled={pending} onClick={startEditing}>{t("tasks.response.editBtn")}</Button>
-                <Button variant="ghost" disabled={pending} onClick={withdraw} className="text-[var(--danger)]">
-                  {t("tasks.response.withdrawBtn")}
-                </Button>
+            {((returned && !closedForMe) || reviewing) && (
+              <div className="flex flex-wrap justify-end gap-2">
+                {reviewing && <Button variant="ghost" danger disabled={pending} onClick={() => void withdraw()}>{t("tasks.response.withdrawBtn")}</Button>}
+                <Button variant={returned ? "primary" : "glass"} icon={IconPencil} disabled={pending} onClick={startEditing}>{t(returned ? "tasks.response.resubmitBtn" : "tasks.response.editBtn")}</Button>
               </div>
             )}
-          </div>
+          </>
         ) : closedForMe ? (
-          <p className="text-sm text-[var(--muted)]">{t("tasks.response.closed")}</p>
+          <p className="text-[var(--ink-2)]">{t("tasks.response.closed")}</p>
         ) : (
-          <form onSubmit={onSubmit} className="space-y-3">
-            <Textarea
-              placeholder={t("tasks.response.placeholder")}
-              value={text}
-              onChange={(e) => setText(e.target.value)}
-              rows={4}
-            />
+          <form onSubmit={onSubmit} className="flex flex-col gap-5">
+            <Field id="task-response" label={t("tasks.response.placeholder")} required>
+              {(control) => <Textarea {...control} value={text} onChange={(e) => setText(e.target.value)} rows={4} />}
+            </Field>
             {keptFile && (
-              <div className="flex min-w-0 items-center gap-2 text-sm">
-                <FileText className="size-4 shrink-0 text-[var(--muted)]" />
-                <span className="truncate">{t("tasks.response.currentFile", { name: responseFileName ?? "Fayl" })}</span>
-                <button
-                  type="button"
-                  onClick={() => setDropFile(true)}
-                  aria-label={t("tasks.response.removeFile")}
-                  title={t("tasks.response.removeFile")}
-                  className="grid size-6 shrink-0 place-items-center rounded-[var(--radius-s)] text-[var(--muted)] transition-colors hover:text-[var(--danger)]"
-                >
-                  <X className="size-3.5" />
-                </button>
-              </div>
+              <ul>
+                <FileRow href={responseFileUrl!} name={responseFileName ?? t("common.file")} sub={t("tasks.response.replaceHint")}>
+                  <Button iconOnly variant="ghost" icon={IconX} className="-mr-3" aria-label={t("tasks.response.removeFile")} onClick={() => setDropFile(true)} />
+                </FileRow>
+              </ul>
             )}
-            <FileInput ref={fileRef} />
-            <p className="text-[12px] text-[var(--muted)]">{t(convertsOffice ? "tasks.response.pdfHintAll" : "tasks.response.pdfHintImages")}</p>
-            {keptFile && <p className="text-[12px] text-[var(--muted)]">{t("tasks.response.replaceHint")}</p>}
-            <div className="flex justify-end gap-2 pt-1">
+            <FileInput ref={fileRef} hint={t(convertsOffice ? "tasks.response.pdfHintAll" : "tasks.response.pdfHintImages")} />
+            <div className="flex flex-wrap justify-end gap-2">
               {editing && (
-                <Button type="button" variant="ghost" size="lg" disabled={pending} onClick={() => { setEditing(false); setText(""); }}>
-                  {t("common.cancel")}
-                </Button>
+                <Button variant="ghost" disabled={pending} onClick={() => { setEditing(false); setText(""); }}>{t("common.cancel")}</Button>
               )}
-              <Button type="submit" disabled={pending || !text.trim()} size="lg">
-                {t("common.send")}
-              </Button>
+              <Button type="submit" icon={IconSend2} loading={pending} disabled={!text.trim()}>{t("common.send")}</Button>
             </div>
           </form>
         )}
-        {!closedForMe && ["todo", "in_progress", "rejected"].includes(myStatus) && typeof deadlineDate === "string" && (
-          <DeadlineRequestDialog taskId={taskId} currentDeadlineDate={deadlineDate} pending={pendingDeadlineRequest ?? null} />
-        )}
-      </div>
-    </Card>
+      </Card>
+    </Section>
   );
 }

@@ -9,7 +9,7 @@ import {
   DialogDescription,
   DialogFooter,
 } from "@/components/ui/dialog";
-import { Button } from "@/components/ui/button";
+import { Button } from "@/components/ui-biib/Button";
 
 export type ConfirmOptions = {
   title?: string;
@@ -60,7 +60,7 @@ export function ConfirmProvider({ children }: { children: React.ReactNode }) {
       {children}
       <Dialog open={open} onOpenChange={(o) => { if (!o) settle(false); }}>
         <DialogContent className="sm:max-w-md">
-          <DialogHeader className="pr-8">
+          <DialogHeader>
             {/* Sarlavhada obyekt nomi turadi (fayl nomi kabi uzun, boşliqsiz bölişi mumkin): u ham qatorga sig'sin. */}
             <DialogTitle className="break-words [overflow-wrap:anywhere]">{opts.title ?? t("common.confirmTitle")}</DialogTitle>
             {opts.description && (
@@ -69,18 +69,9 @@ export function ConfirmProvider({ children }: { children: React.ReactNode }) {
               </DialogDescription>
             )}
           </DialogHeader>
-          <DialogFooter className="flex-col-reverse gap-2 sm:flex-row">
-            <Button type="button" variant="ghost" onClick={() => settle(false)} className="w-full sm:w-auto">
-              {opts.cancelLabel ?? t("common.cancel")}
-            </Button>
-            <Button
-              type="button"
-              variant={opts.tone === "danger" ? "destructive" : "default"}
-              onClick={() => settle(true)}
-              className="w-full sm:w-auto"
-            >
-              {opts.confirmLabel ?? t("common.confirm")}
-            </Button>
+          <DialogFooter>
+            <Button variant="ghost" onClick={() => settle(false)}>{opts.cancelLabel ?? t("common.cancel")}</Button>
+            <Button danger={opts.tone === "danger"} onClick={() => settle(true)}>{opts.confirmLabel ?? t("common.confirm")}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

@@ -1,0 +1,173 @@
+/*
+ * Harakat qoidalari. Maqsad: nima bölgani körinsin (bosildi, oçildi, saqlandi), lekin telefonda heç
+ * narsa titramasin. Şuning uçun faqat transform va opacity, qisqa va bir marta; blur, soya va ölçam
+ * animatsiyasi yöq. `backwards`: animatsiya tugagaç transform qolmaydi, ekranga mahkamlangan
+ * (fixed) elementlar joyidan siljimaydi.
+ */
+@keyframes rise-in { from { opacity: 0; transform: translateY(8px); } }
+@keyframes fade-in { from { opacity: 0; } }
+@keyframes fade-out { to { opacity: 0; } }
+@keyframes pop-in { from { opacity: 0; transform: scale(0.95); } }
+@keyframes pop-out { to { opacity: 0; transform: scale(0.97); } }
+@keyframes sheet-in { from { transform: translateY(100%); } }
+@keyframes sheet-out { to { transform: translateY(100%); } }
+@keyframes bar-in { from { transform: scaleX(0); } }
+@keyframes check-in { 0% { opacity: 0; transform: scale(0.4); } 70% { opacity: 1; transform: scale(1.12); } }
+@keyframes skeleton-pulse { to { opacity: 0.55; } }
+
+/* ---------- Sahifa ----------
+   Yangi sahifa yumşoq çiqadi. Yuklaniş körinişi 140 ms keçikadi: tez oçilgan sahifada u umuman
+   miltillamaydi. */
+[data-page] > * { animation: rise-in 260ms var(--ease-out) backwards; }
+[data-page] > .animate-pulse {
+  animation:
+    fade-in 200ms ease-out 140ms backwards,
+    skeleton-pulse 900ms ease-in-out 400ms infinite alternate;
+}
+.skeleton-shimmer { background: color-mix(in srgb, var(--ink) 8%, var(--surface-2)); border-radius: var(--radius-s); }
+
+/* Havola bosilgandagi yuklaniş çiziği (components/layout/route-progress.tsx). */
+@keyframes route-run { from { transform: scaleX(0); } to { transform: scaleX(0.92); } }
+@keyframes route-done { from { transform: scaleX(0.7); } 60% { transform: scaleX(1); opacity: 1; } to { transform: scaleX(1); opacity: 0; } }
+.route-bar {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: var(--z-toast);
+  height: 2px;
+  background: var(--accent);
+  transform-origin: left center;
+  pointer-events: none;
+  animation: route-run 8s cubic-bezier(0.05, 0.7, 0.1, 1) 80ms both;
+}
+.route-bar[data-state="done"] { animation: route-done 300ms ease-out forwards; }
+
+/* ---------- Röyxat va kartalar ---------- Birin-ketin, eng köpi 0,24 s; qolgani darhol. */
+.stagger > * { animation: rise-in 280ms var(--ease-out) backwards; }
+.stagger > :nth-child(2) { animation-delay: 30ms; }
+.stagger > :nth-child(3) { animation-delay: 60ms; }
+.stagger > :nth-child(4) { animation-delay: 90ms; }
+.stagger > :nth-child(5) { animation-delay: 120ms; }
+.stagger > :nth-child(6) { animation-delay: 150ms; }
+.stagger > :nth-child(7) { animation-delay: 180ms; }
+.stagger > :nth-child(8) { animation-delay: 210ms; }
+.stagger > :nth-child(n + 9) { animation-delay: 240ms; }
+
+/* Foiz va pul çiziği noldan öz qiymatigaça çöziladi. */
+.bar-fill { transform-origin: left center; animation: bar-in 700ms var(--ease-out) backwards; }
+
+/* Saqlandi / bajarildi belgisi. */
+.check-in { animation: check-in 320ms var(--ease-out) backwards; }
+
+/* ---------- Bosiş javobi ---------- Barmoq tegişi bilan yengil bosiladi. */
+.pressable { -webkit-tap-highlight-color: transparent; transition: transform 160ms var(--ease-ui), border-color 160ms var(--ease-ui), background-color 160ms var(--ease-ui); }
+.pressable:active { transform: scale(0.985); }
+
+/* ---------- Joyida oçilgan blok ---------- */
+.rise-in { animation: rise-in 260ms var(--ease-out) backwards; }
+
+/* ---------- Oçiladigan blok (Disclosure) ---------- */
+.reveal { display: grid; grid-template-rows: 0fr; transition: grid-template-rows 260ms var(--ease-out); }
+.reveal[data-open="true"] { grid-template-rows: 1fr; }
+.reveal > * { min-height: 0; overflow: hidden; }
+
+/* ---------- Oyna, menyu, yorliq ----------
+   Telefonda oyna pastdan çiqadi (barmoqqa yaqin), kompyuterda markazda kattalaşadi. */
+[role="dialog"][data-state="open"], [role="alertdialog"][data-state="open"] { animation: sheet-in 300ms var(--ease-out) backwards; }
+[role="dialog"][data-state="closed"], [role="alertdialog"][data-state="closed"] { animation: sheet-out 200ms var(--ease-ui) forwards; }
+@media (min-width: 640px) {
+  [role="dialog"][data-state="open"], [role="alertdialog"][data-state="open"] { animation: pop-in 200ms var(--ease-out) backwards; }
+  [role="dialog"][data-state="closed"], [role="alertdialog"][data-state="closed"] { animation: pop-out 140ms var(--ease-ui) forwards; }
+}
+.search-panel[data-state="open"] { animation: pop-in 180ms var(--ease-out) backwards !important; }
+.search-panel[data-state="closed"] { animation: pop-out 120ms var(--ease-ui) forwards !important; }
+[data-dialog-overlay][data-state="open"] { animation: fade-in 200ms ease-out backwards; }
+[data-dialog-overlay][data-state="closed"] { animation: fade-out 160ms ease-in forwards; }
+[data-radix-popper-content-wrapper] > [data-state] { animation: pop-in 140ms var(--ease-out) backwards; }
+.menu-in { transform-origin: top right; animation: pop-in 140ms var(--ease-out) backwards; }
+[role="tabpanel"][data-state="active"] { animation: fade-in 180ms ease-out backwards; }
+
+/* ---------- Sahifa qobiği ---------- Pastki panel balandligiga teng boş joy: oxirgi qator yopilib qolmaydi. */
+.app-shell { position: relative; display: flex; min-height: 100svh; flex-direction: column; overflow-x: clip; }
+@media (max-width: 767.98px) { .app-shell { padding-bottom: calc(var(--tabbar-h) + var(--safe-bottom)); } }
+
+/* ---------- Kompyuterdagi menyu ---------- */
+.nav-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 48px;
+  padding-inline: 14px;
+  border-radius: 8px;
+  font-size: 1rem;
+  font-weight: 500;
+  color: var(--ink-2);
+  -webkit-tap-highlight-color: transparent;
+  transition: color 160ms var(--ease-ui);
+}
+.nav-row-icon { color: var(--ink-3); transition: color 160ms var(--ease-ui); }
+.nav-row[aria-current="page"] { --fill: var(--surface-2); --rim: var(--glass-edge); --rim-cut: var(--glass-cut); --band: var(--glass-band); color: var(--ink); }
+.nav-row[aria-current="page"] .nav-row-icon { color: var(--accent-text); }
+@media (hover: hover) {
+  .nav-row:not([aria-current="page"]):hover { --fill: var(--glass); color: var(--ink); }
+}
+.nav-count {
+  display: grid;
+  place-items: center;
+  min-width: 22px;
+  height: 22px;
+  padding-inline: 6px;
+  border-radius: 11px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- Telefondagi pastki panel ----------
+   Butun kenglik, yaxlit fon (blur yöq: skrollda titramaydi). Balandlik --tabbar-h bilan bir xil,
+   sahifa osti boşliği ham şundan hisoblanadi. */
+.tabbar {
+  position: fixed;
+  inset: auto 0 0;
+  z-index: var(--z-tabbar);
+  padding-bottom: var(--safe-bottom);
+  padding-inline: max(4px, var(--safe-left)) max(4px, var(--safe-right));
+  background: var(--surface);
+  border-top: 1px solid var(--line);
+}
+.tabbar-list { display: grid; height: var(--tabbar-h); }
+.tab { display: block; height: 100%; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+.tab-face {
+  display: flex;
+  height: 100%;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  color: var(--ink-3);
+  transition: color 160ms var(--ease-ui), transform 160ms var(--ease-ui);
+}
+.tab:active .tab-face { transform: scale(0.94); }
+.tab-face[data-active] { color: var(--ink); }
+.tab-face[data-active] .tab-icon { color: var(--accent-text); }
+.tab-icon { display: grid; place-items: center; width: 48px; height: 30px; }
+.tab-icon { --cut: 8px; }
+.tab-icon::before, .tab-icon::after { opacity: 0; transform: scaleX(0.6); transition: opacity 180ms var(--ease-ui), transform 220ms var(--ease-out); }
+.tab-face[data-active] .tab-icon { --fill: var(--glass); --rim: var(--glass-edge); --rim-cut: var(--glass-cut); }
+.tab-face[data-active] .tab-icon::before, .tab-face[data-active] .tab-icon::after { opacity: 1; transform: none; }
+.tab-icon > svg { position: relative; }
+.tab-count { position: absolute; top: -5px; right: -3px; min-width: 20px; height: 20px; padding-inline: 5px; }
+.tab-label { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.8rem; font-weight: 500; line-height: 1.2; }
+
+/* ---------- Harakatni kamaytiriş ---------- Telefon sozlamasida yoqilgan bölsa hammasi darhol. */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

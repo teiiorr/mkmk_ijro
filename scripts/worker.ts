@@ -5,7 +5,6 @@ import { and, eq, isNull, sql } from "drizzle-orm";
 import * as schema from "@/lib/db/schema";
 import { deliverNotification } from "@/lib/notifications/deliver";
 import { OWNER_EMAILS } from "@/lib/permissions/owner";
-import { runNormativeAckReminders } from "./jobs/normative-ack-reminders";
 import { runWeeklySnapshot } from "./jobs/weekly-snapshot";
 import { runLogRetention } from "./jobs/log-retention";
 
@@ -73,6 +72,7 @@ async function main() {
       .innerJoin(projects, eq(projects.id, projectStages.projectId))
       .where(
         and(
+          isNull(projects.deletedAt),
           eq(projectStages.status, "active"),
           isNull(projectStages.reminderApproachingSentAt),
           sql`${projectStages.plannedDeadline} is not null`,
@@ -106,6 +106,7 @@ async function main() {
       .innerJoin(projects, eq(projects.id, projectStages.projectId))
       .where(
         and(
+          isNull(projects.deletedAt),
           eq(projectStages.status, "active"),
           isNull(projectStages.reminderOverdueSentAt),
           sql`${projectStages.plannedDeadline} is not null`,
@@ -139,6 +140,7 @@ async function main() {
       .innerJoin(projects, eq(projects.id, projectStages.projectId))
       .where(
         and(
+          isNull(projects.deletedAt),
           eq(projectStages.status, "active"),
           isNull(projectStages.reminderStaleSentAt),
           sql`coalesce(${projectStages.startedAt}, ${projectStages.createdAt}) < now() - ${STALE_DAYS} * interval '1 day'`
@@ -169,7 +171,6 @@ async function main() {
   // Kunlik ishlar — har biri alohida: bittasi yiqilsa, qolganlari baribir bajariladi.
   const jobs: [string, () => Promise<unknown>][] = [
     ["stage-reminders", runStageReminders],
-    ["normative-ack", () => runNormativeAckReminders(db)],
     ["weekly-snapshot", () => runWeeklySnapshot(db)],
     ["log-retention", () => runLogRetention(db)],
   ];

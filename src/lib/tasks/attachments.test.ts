@@ -2,49 +2,30 @@ import { describe, expect, it } from "vitest";
 import {
   canAddTaskAttachments,
   canDeleteTaskAttachment,
-  canViewTaskAttachments,
   isUuid,
   parseTaskAttachmentUrl,
   taskAttachmentDir,
 } from "./attachments";
 
-const CREATOR = "11111111-1111-4111-8111-111111111111";
-const ASSIGNEE = "22222222-2222-4222-8222-222222222222";
+const MANAGER = "11111111-1111-4111-8111-111111111111";
+const UPLOADER = "22222222-2222-4222-8222-222222222222";
 const OTHER = "33333333-3333-4333-8333-333333333333";
 const STUDIO = "44444444-4444-4444-8444-444444444444";
 const TASK = "55555555-5555-4555-8555-555555555555";
-const task = { createdByUserId: CREATOR, assigneeIds: [ASSIGNEE, STUDIO] };
 
 describe("task attachment rules", () => {
-  it("lets the creator, internal assignees and leaders add files", () => {
-    expect(canAddTaskAttachments({ id: CREATOR, position: "mutaxassis" }, task)).toBe(true);
-    expect(canAddTaskAttachments({ id: ASSIGNEE, position: "mutaxassis" }, task)).toBe(true);
-    expect(canAddTaskAttachments({ id: OTHER, position: "direktor" }, task)).toBe(true);
-    expect(canAddTaskAttachments({ id: OTHER, position: "orinbosar" }, task)).toBe(true);
-    expect(canAddTaskAttachments({ id: OTHER, position: "mutaxassis" }, task)).toBe(false);
-    expect(canAddTaskAttachments({ id: STUDIO, position: "kontragent" }, task)).toBe(false);
+  it("lets only managers of the task add files, never a studio", () => {
+    expect(canAddTaskAttachments({ id: MANAGER, position: "mutaxassis", manager: true })).toBe(true);
+    expect(canAddTaskAttachments({ id: OTHER, position: "mutaxassis", manager: false })).toBe(false);
+    expect(canAddTaskAttachments({ id: STUDIO, position: "kontragent", manager: true })).toBe(false);
   });
 
-  it("lets the uploader, the creator and leaders delete, never a studio", () => {
-    expect(canDeleteTaskAttachment({ id: ASSIGNEE, position: "mutaxassis" }, task, ASSIGNEE)).toBe(true);
-    expect(canDeleteTaskAttachment({ id: ASSIGNEE, position: "mutaxassis" }, task, CREATOR)).toBe(false);
-    expect(canDeleteTaskAttachment({ id: CREATOR, position: "mutaxassis" }, task, ASSIGNEE)).toBe(true);
-    expect(canDeleteTaskAttachment({ id: OTHER, position: "direktor" }, task, ASSIGNEE)).toBe(true);
-    expect(canDeleteTaskAttachment({ id: OTHER, position: "mutaxassis" }, task, null)).toBe(false);
-    expect(canDeleteTaskAttachment({ id: STUDIO, position: "kontragent" }, task, STUDIO)).toBe(false);
-  });
-
-  it("lets the owner and the task supervisor manage files on any task", () => {
-    expect(canAddTaskAttachments({ id: OTHER, position: "mutaxassis", owner: true }, task)).toBe(true);
-    expect(canAddTaskAttachments({ id: OTHER, position: "bolim_boshligi", supervisor: true }, task)).toBe(true);
-    expect(canDeleteTaskAttachment({ id: OTHER, position: "mutaxassis", owner: true }, task, ASSIGNEE)).toBe(true);
-    expect(canDeleteTaskAttachment({ id: OTHER, position: "bolim_boshligi", supervisor: true }, task, ASSIGNEE)).toBe(true);
-  });
-
-  it("shows files to staff and only to the studio the task is assigned to", () => {
-    expect(canViewTaskAttachments({ id: OTHER, position: "mutaxassis" }, task)).toBe(true);
-    expect(canViewTaskAttachments({ id: STUDIO, position: "kontragent" }, task)).toBe(true);
-    expect(canViewTaskAttachments({ id: OTHER, position: "kontragent" }, task)).toBe(false);
+  it("lets managers and the uploader delete, never a studio", () => {
+    expect(canDeleteTaskAttachment({ id: MANAGER, position: "direktor", manager: true }, UPLOADER)).toBe(true);
+    expect(canDeleteTaskAttachment({ id: UPLOADER, position: "mutaxassis", manager: false }, UPLOADER)).toBe(true);
+    expect(canDeleteTaskAttachment({ id: OTHER, position: "mutaxassis", manager: false }, UPLOADER)).toBe(false);
+    expect(canDeleteTaskAttachment({ id: OTHER, position: "mutaxassis", manager: false }, null)).toBe(false);
+    expect(canDeleteTaskAttachment({ id: STUDIO, position: "kontragent", manager: true }, STUDIO)).toBe(false);
   });
 
   it("parses only well-formed stored URLs", () => {

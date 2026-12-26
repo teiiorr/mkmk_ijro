@@ -12,7 +12,7 @@ export default async function NotFound() {
     <div className="grid min-h-[70dvh] place-items-center px-6">
       <div className="flex max-w-md flex-col items-center text-center">
         <div className="mb-5 grid size-16 place-items-center rounded-[var(--radius-card)] bg-[var(--surface-2)]">
-          <span className="font-[family-name:var(--font-ui)] text-2xl font-bold tracking-tight text-[var(--ink-3)]">
+          <span className="text-2xl font-bold text-[var(--ink-3)]">
             404
           </span>
         </div>

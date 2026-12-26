@@ -15,8 +15,6 @@ export type SessionUser = {
   position: Position;
   departmentId: string | null;
   status: UserStatus;
-  /** Sessiyada saqlanmaydi: kerakli sahifada isTaskSupervisor() natijasi bilan toʻldiriladi. */
-  taskSupervisor?: boolean;
 };
 
 /**

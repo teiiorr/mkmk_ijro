@@ -19,13 +19,10 @@ export type WeeklyMetrics = {
   activeProjects: number;
   overdueStages: number;
   dueSoonStages: number;
-  overdueTasks: number;
   reviewQueue: number;
   pendingRequests: number;
   /** Hodisalar (hafta oynasi ichida). */
   stagesCompleted: number;
-  tasksCreated: number;
-  tasksCompleted: number;
   paidUzs: number;
   newProjects: number;
 };
@@ -34,12 +31,9 @@ export const METRIC_KEYS = [
   "activeProjects",
   "overdueStages",
   "dueSoonStages",
-  "overdueTasks",
   "reviewQueue",
   "pendingRequests",
   "stagesCompleted",
-  "tasksCreated",
-  "tasksCompleted",
   "paidUzs",
   "newProjects",
 ] as const satisfies readonly (keyof WeeklyMetrics)[];
@@ -48,12 +42,9 @@ export const EMPTY_METRICS: WeeklyMetrics = {
   activeProjects: 0,
   overdueStages: 0,
   dueSoonStages: 0,
-  overdueTasks: 0,
   reviewQueue: 0,
   pendingRequests: 0,
   stagesCompleted: 0,
-  tasksCreated: 0,
-  tasksCompleted: 0,
   paidUzs: 0,
   newProjects: 0,
 };
@@ -96,13 +87,12 @@ export function isEstimatedMetrics(raw: unknown): boolean {
   return !!value && typeof value === "object" && (value as Record<string, unknown>).estimated === true;
 }
 
-/** KPI qatoridagi 7 ta plitka va har birining "yaxshi yoʻnalishi". */
+/** KPI qatoridagi 6 ta plitka va har birining "yaxshi yoʻnalishi". */
 export type GoodDirection = "up" | "down" | "neutral";
 export type KpiKey =
   | "activeProjects"
   | "overdueStages"
   | "dueSoonStages"
-  | "overdueTasks"
   | "reviewQueue"
   | "pendingRequests"
   | "paidUzs";
@@ -111,7 +101,6 @@ export const KPI_TILES: readonly { key: KpiKey; good: GoodDirection; pointInTime
   { key: "activeProjects", good: "neutral", pointInTime: true },
   { key: "overdueStages", good: "down", pointInTime: true },
   { key: "dueSoonStages", good: "down", pointInTime: true },
-  { key: "overdueTasks", good: "down", pointInTime: true },
   { key: "reviewQueue", good: "down", pointInTime: true },
   { key: "pendingRequests", good: "down", pointInTime: true },
   { key: "paidUzs", good: "up", pointInTime: false, money: true },
@@ -131,36 +120,6 @@ export function metricDelta(cur: number, prev: number | null | undefined, good: 
   const tone =
     direction === "flat" || good === "neutral" ? "neutral" : direction === good ? "good" : "bad";
   return { diff, direction, tone };
-}
-
-/**
- * Inline-SVG sparkline uchun yoʻl. Kamida 2 ta nuqta kerak, aks holda null.
- * Barcha qiymatlar teng boʻlsa — chiziq oʻrtada gorizontal.
- */
-export function sparklinePath(
-  values: number[],
-  width: number,
-  height: number,
-  pad = 2
-): { line: string; area: string; last: { x: number; y: number } } | null {
-  const vals = values.filter((v) => Number.isFinite(v));
-  if (vals.length < 2) return null;
-  const min = Math.min(...vals);
-  const max = Math.max(...vals);
-  const span = max - min;
-  const innerW = Math.max(1, width - pad * 2);
-  const innerH = Math.max(1, height - pad * 2);
-  const r = (n: number) => Math.round(n * 100) / 100;
-  const pts = vals.map((v, i) => ({
-    x: r(pad + (i / (vals.length - 1)) * innerW),
-    y: r(span === 0 ? pad + innerH / 2 : pad + innerH - ((v - min) / span) * innerH),
-  }));
-  const line = pts.map((p, i) => `${i === 0 ? "M" : "L"}${p.x} ${p.y}`).join(" ");
-  const first = pts[0];
-  const last = pts[pts.length - 1];
-  const bottom = r(height - pad);
-  const area = `${line} L${last.x} ${bottom} L${first.x} ${bottom} Z`;
-  return { line, area, last };
 }
 
 /** Butun son, minglar boʻshliq bilan: 12 500 000 (locale'dan mustaqil — SSR/CSR bir xil). */
@@ -245,10 +204,6 @@ export function lastCompletedWeekStart(now: Date = new Date()): string {
 }
 
 /** Sanani dushanbaga tekislaydi; boʻsh/notoʻgʻri qiymat yoki hali tugamagan hafta → oxirgi tugagan hafta. */
-/** Boʻlimlar kesimi jadvalining ustunlari — raqam bosilganda shu turdagi topshiriqlar ochiladi. */
-export const THROUGHPUT_METRICS = ["created", "completed", "overdue"] as const;
-export type ThroughputMetric = (typeof THROUGHPUT_METRICS)[number];
-
 export function parseWeekParam(raw: unknown, now: Date = new Date()): string {
   const latest = lastCompletedWeekStart(now);
   const v = Array.isArray(raw) ? raw[0] : raw;

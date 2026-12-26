@@ -1,640 +1,397 @@
+/*
+ * Umumiy qismlar. Tugma, yorliq va tanlov bitta şaklda: rangsiz şişa, çap tepa va öng past burçagi holat
+ * plaşkasidagi kabi qiyilgan, belgisi alohida katakda. Ustiga kelinganda butun çeti bir tekis yorişadi.
+ * Nur, tuman va blur yöq: skrollda hamma narsa tinç turadi.
+ */
 @layer components {
-  /* UI primitivlari: boshqaruv oʻlchamlari, tugmalar, media ramkalari, prose. */
+  :root { --input-h: 48px; }
 
-  :root {
-    --control-s: 40px;
-    --control-m: 48px;
-    --control-l: 56px;
-    --icon-s: 16px;
-    --icon-m: 20px;
-    --icon-l: 24px;
-    --hit-min: 44px;
-    --input-h: 48px;
-    /* Oʻchirilgan boshqaruv chegarasi 3:1 ni saqlaydi. */
-    --ring-boundary: inset 0 0 0 1px var(--line-strong);
+  /* ---------- Şişa plastina ----------
+     ::before: özi, ::after: çeti. Element özi qirqilmaydi, şuning uçun fokus halqasi va barmoq maydoni butun.
+     --cut: qiyiq, --edge: çet qalinligi, --gap-y: körinadigan qism bilan bosiladigan maydon orasi. */
+  :is(.ui-button, .chip, .segment, .brand-plate, .nav-row, .tab-icon, .section-tile) {
+    --cut: 12px;
+    --edge: 1px;
+    --gap-y: 0px;
+    --fill: transparent;
+    --rim: transparent;
+    --rim-cut: transparent;
+    --band: transparent;
+    position: relative;
+    isolation: isolate;
   }
+  :is(.ui-button, .chip, .segment, .brand-plate, .nav-row, .tab-icon, .section-tile)::before,
+  :is(.ui-button, .chip, .segment, .brand-plate, .nav-row, .tab-icon, .section-tile)::after {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    inset: var(--gap-y) 0;
+    pointer-events: none;
+    transition: background-color 180ms var(--ease-ui), background-position 420ms var(--ease-out), opacity 180ms var(--ease-ui);
+  }
+  :is(.ui-button, .chip, .segment, .brand-plate, .nav-row, .tab-icon, .section-tile)::before {
+    background: linear-gradient(115deg, transparent calc(50% - 11px), var(--band) calc(50% - 10.5px) calc(50% + 10.5px), transparent calc(50% + 11px)) calc(100% + 6px) 0 / 76px 100% no-repeat;
+    background-color: var(--fill);
+    clip-path: polygon(0 var(--cut), var(--cut) 0, calc(100% - 6px) 0, calc(100% - 3px) 0.8px, calc(100% - 0.8px) 3px, 100% 6px, 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, 6px 100%, 3px calc(100% - 0.8px), 0.8px calc(100% - 3px), 0 calc(100% - 6px));
+  }
+  :is(.ui-button, .chip, .segment, .brand-plate, .nav-row, .tab-icon, .section-tile)::after {
+    --c: calc(var(--cut) + 0.414 * var(--edge));
+    --p: calc(3px + 0.5 * var(--edge));
+    --q: calc(0.8px + 0.866 * var(--edge));
+    background: linear-gradient(135deg, var(--rim-cut), transparent min(22%, 36px), transparent max(78%, 100% - 36px), var(--rim-cut));
+    background-color: var(--rim);
+    clip-path: polygon(evenodd,
+      0 var(--cut), var(--cut) 0, calc(100% - 6px) 0, calc(100% - 3px) 0.8px, calc(100% - 0.8px) 3px, 100% 6px, 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, 6px 100%, 3px calc(100% - 0.8px), 0.8px calc(100% - 3px), 0 calc(100% - 6px), 0 var(--cut),
+      var(--edge) var(--c), var(--c) var(--edge), calc(100% - 6px) var(--edge), calc(100% - var(--p)) var(--q), calc(100% - var(--q)) var(--p), calc(100% - var(--edge)) 6px, calc(100% - var(--edge)) calc(100% - var(--c)), calc(100% - var(--c)) calc(100% - var(--edge)), 6px calc(100% - var(--edge)), var(--p) calc(100% - var(--q)), var(--q) calc(100% - var(--p)), var(--edge) calc(100% - 6px), var(--edge) var(--c));
+  }
+
+  /* ---------- "Loyihalar" içidagi bölimlar ---------- Telefonda belgi tepada, keng ekranda yonida. */
+  .section-tile {
+    --fill: var(--glass);
+    --rim: var(--glass-edge);
+    --rim-cut: var(--glass-cut);
+    --band: var(--glass-band);
+    display: flex;
+    min-width: 0;
+    height: 80px;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding-inline: 8px;
+    border-radius: 8px;
+    color: var(--ink);
+    font-weight: 500;
+    -webkit-tap-highlight-color: transparent;
+    transition: scale 160ms var(--ease-ui);
+  }
+  .section-tile:active { scale: 0.98; }
+  .tile-count { position: absolute; top: 8px; right: 8px; }
+  @media (hover: hover) { .section-tile:hover { --rim: var(--glass-cut); } }
+  @media (min-width: 640px) { .section-tile { height: 60px; flex-direction: row; gap: 10px; } .tile-count { position: static; } }
 
   /* ---------- Tugma ---------- */
   .ui-button {
-    --btn-h: var(--control-m);
-    --btn-px: 24px;
-    --hit: var(--hit-min);
+    --btn-h: 48px;
+    --btn-px: 20px;
+    --btn-fill: var(--tint);
+    --rule: var(--glass-edge);
+    gap: 8px;
     height: var(--btn-h);
     padding-inline: var(--btn-px);
-    border-radius: var(--radius-control);
+    border-radius: 8px;
+    font-weight: 500;
     -webkit-tap-highlight-color: transparent;
-    /* Bosish scale, magnit esa translate xususiyatida: ikkalasi transform ustida toʻqnashmaydi. */
-    transition:
-      scale 200ms var(--ease-ui),
-      translate 500ms var(--ease-out);
+    transition: scale 160ms var(--ease-ui), color 180ms var(--ease-ui);
   }
-  .ui-button[data-size="40"] {
-    --btn-h: var(--control-s);
-    --btn-px: 20px;
+  /* 40 px li tugma: körinişi 40, barmoq uçun maydoni 44. */
+  .ui-button[data-size="40"] { --btn-h: 44px; --btn-px: 16px; --gap-y: 2px; --cut: 10px; margin-block: -2px; }
+  .ui-button[data-size="56"] { --btn-h: 54px; --btn-px: 24px; --cut: 13px; }
+  .ui-button[data-icon="only"], .ui-button.nav-arrow[data-variant][data-icon] { width: var(--btn-h); padding-inline: 0; }
+  .ui-button:active:not([aria-disabled="true"]) { scale: 0.97; }
+
+  /* Belgi katagi: tugma boşida (yoki oxirida), matndan ingiçka çiziq bilan ajralgan. */
+  .ui-button:is([data-icon="start"], [data-icon="end"]):not([data-variant="link"]) { gap: 14px; }
+  .ui-button:is([data-icon="start"], [data-icon="end"]):not([data-variant="link"]) > .btn-icon {
+    display: grid;
+    flex: none;
+    align-self: stretch;
+    place-items: center;
+    width: calc(var(--btn-h) - 2 * var(--gap-y) - 2px);
+    margin-block: var(--gap-y);
   }
-  .ui-button[data-size="56"] {
-    --btn-h: var(--control-l);
-    --btn-px: 28px;
+  .ui-button[data-icon="start"]:not([data-variant="link"]) { padding-inline-start: 0; }
+  .ui-button[data-icon="end"]:not([data-variant="link"]) { padding-inline-end: 0; }
+  .ui-button[data-icon="start"]:not([data-variant="link"]) > .btn-icon { border-inline-end: 1px solid var(--rule); }
+  .ui-button[data-icon="end"]:not([data-variant="link"]) > .btn-icon { border-inline-start: 1px solid var(--rule); }
+  .ui-button.nav-arrow[data-variant][data-icon] > .btn-icon { width: auto; border: 0; }
+  .ui-button.nav-arrow[data-variant="ghost"] > .btn-icon { color: inherit; }
+  /* Belgisiz tugma kutiş paytida kengaymaydi: aylanma matn örnida turadi. */
+  .btn-cover { position: absolute; inset: 0; display: grid; place-items: center; }
+
+  .ui-button[data-variant="primary"] {
+    --fill: var(--btn-fill);
+    --rim: rgb(255 255 255 / 0.2);
+    --rim-cut: rgb(255 255 255 / 0.6);
+    --band: rgb(255 255 255 / 0.1);
+    --rule: rgb(255 255 255 / 0.26);
+    color: var(--on-tint);
   }
-  /* Belgi tomonida gorizontal boʻshliq 4 px kam. */
-  .ui-button[data-icon="start"] {
-    padding-inline-start: calc(var(--btn-px) - 4px);
-  }
-  .ui-button[data-icon="end"] {
-    padding-inline-end: calc(var(--btn-px) - 4px);
-  }
-  .ui-button[data-icon="only"] {
-    width: var(--btn-h);
-    padding-inline: 0;
-  }
-  /* Konsentrik: 56 px oyna tugmasi kapsula emas, panel radiusidan kelib chiqadi. */
-  .ui-button[data-variant="glass"][data-size="56"] {
-    border-radius: min(var(--radius-control), var(--radius-panel));
-  }
-  /* Koʻrinish 44 px dan kichik boʻlsa, sezish maydoni psevdoelement bilan toʻldiriladi. */
-  .ui-button[data-size="40"]::after {
-    content: "";
-    position: absolute;
-    top: 50%;
-    left: 50%;
-    width: max(100%, var(--hit));
-    height: max(100%, var(--hit));
-    translate: -50% -50%;
-  }
-  .ui-button:active:not([aria-disabled="true"]) {
-    scale: 0.97;
-  }
-  /* Magnit tugma: siljish qiymatlari lib/motion/magnetic.ts faylidan keladi. */
-  @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
-    :root:not([data-motion="off"]) .ui-button[data-magnetic] {
-      translate: var(--mag-x, 0px) var(--mag-y, 0px);
-    }
-    :root:not([data-motion="off"]) .ui-button[data-magnetic] > * {
-      translate: calc(var(--mag-x, 0px) * 0.4) calc(var(--mag-y, 0px) * 0.4);
-      transition: translate 500ms var(--ease-out);
-    }
-  }
-  .ui-button[data-variant="link"] {
-    height: auto;
-    padding-inline: 0;
-    border-radius: var(--radius-s);
-  }
+  .ui-button[data-danger] { --btn-fill: var(--danger-fill); }
+  .ui-button[data-variant="glass"] { --fill: var(--glass); --rim: var(--glass-edge); --rim-cut: var(--glass-cut); --band: var(--glass-band); color: var(--ink); }
+  .ui-button[data-variant="ghost"] { --rim: var(--glass-edge); color: var(--ink); }
+  .ui-button[data-variant="ghost"]:is([data-icon="only"], .nav-arrow) { --rim: transparent; }
+  .ui-button:is([data-variant="glass"], [data-variant="ghost"]) > .btn-icon { color: var(--accent-text); }
+  .ui-button[data-danger]:where(:not([data-variant="primary"])) { color: var(--danger); }
+  .ui-button[data-danger]:not([data-variant="primary"]) > .btn-icon { color: inherit; }
+  .ui-button[data-variant="link"] { height: auto; padding-inline: 0; color: var(--link); font-weight: 600; }
+  .ui-button[data-variant="link"]::before { display: none; }
+  /* Yolğiz havolaning sezilaş maydoni 44 px gaça. */
   .ui-button[data-variant="link"]::after {
-    content: none;
-  }
-  /* Alohida turgan havolaning sezish maydoni 44 px gacha kengayadi. ::after ostchiziqqa band,
-     shu sabab ::before ishlatiladi. */
-  .ui-button[data-variant="link"]::before {
-    content: "";
-    position: absolute;
-    inset-block: min(0px, calc((100% - var(--hit)) / 2));
-    inset-inline: min(0px, calc((100% - var(--hit)) / 2));
-  }
-  /* Matn havolasi: ostchiziq oʻqish yoʻnalishida chapdan chiziladi va oʻngga qarab qisqaradi. Chiziq
-     tayanch chiziqqa text-box orqali bogʻlanadi; uni qoʻllamaydigan brauzerda faqat rang oʻzgaradi. */
-  .ui-button[data-variant="link"] {
-    text-decoration-color: color-mix(in oklab, currentColor 40%, transparent);
-    transition:
-      scale 200ms var(--ease-ui),
-      text-decoration-color var(--dur-ui) var(--ease-ui);
-  }
-  .ui-button[data-variant="link"]:focus-visible {
-    text-decoration-color: currentColor;
+    inset-block: min(0px, calc((100% - 44px) / 2));
+    inset-inline: min(0px, calc((100% - 44px) / 2));
+    background: none;
+    clip-path: none;
+    pointer-events: auto;
   }
   @media (hover: hover) {
-    .ui-button[data-variant="link"]:hover {
-      text-decoration-color: currentColor;
-    }
+    .ui-button:hover:not([aria-disabled="true"], [data-variant="link"])::before { background-position: -6px 0; }
+    .ui-button:hover:not([aria-disabled="true"], [data-variant="link"]) { --edge: 1.5px; --rim: var(--glass-lit); }
+    .ui-button[data-variant="primary"]:hover:not([aria-disabled="true"]) { --fill: color-mix(in srgb, var(--btn-fill) 91%, #ffffff); --rim: rgb(255 255 255 / 0.72); }
+    .ui-button[data-variant="ghost"]:hover:not([aria-disabled="true"]) { --fill: var(--glass); }
+    .ui-button[data-variant="link"]:hover:not([aria-disabled="true"]) { color: var(--link-hover); }
   }
-  @supports (text-box: trim-both cap alphabetic) {
-    .ui-button[data-variant="link"]::after {
-      content: "";
-      position: absolute;
-      inset: auto 0 -5px;
-      width: auto;
-      height: 1px;
-      translate: none;
-      background: currentColor;
-      transform: scaleX(0);
-      transform-origin: right center;
-      transition: transform var(--dur-ui) var(--ease-ui);
-    }
-    .ui-button[data-variant="link"]:focus-visible::after {
-      transform: scaleX(1);
-      transform-origin: left center;
-    }
-    @media (hover: hover) {
-      .ui-button[data-variant="link"]:hover {
-        text-decoration-color: color-mix(in oklab, currentColor 40%, transparent);
-      }
-      .ui-button[data-variant="link"]:hover::after {
-        transform: scaleX(1);
-        transform-origin: left center;
-      }
-    }
-  }
-
   .ui-button[aria-disabled="true"] {
+    --fill: var(--surface-2);
+    --rim: var(--line-strong);
+    --rim-cut: transparent;
+    --band: transparent;
+    --rule: var(--line-strong);
     cursor: not-allowed;
     color: var(--ink-3);
-    background: var(--surface-2);
-    box-shadow: var(--ring-boundary);
   }
-  .ui-button[data-variant="ghost"][aria-disabled="true"],
-  .ui-button[data-variant="link"][aria-disabled="true"] {
-    background: none;
-    box-shadow: none;
-  }
-  .ui-button[aria-busy="true"] {
-    cursor: progress;
+  .ui-button:is([data-variant="ghost"], [data-variant="link"])[aria-disabled="true"] { --fill: transparent; --rim: var(--line); }
+  .ui-button[data-variant="ghost"]:is([data-icon="only"], .nav-arrow)[aria-disabled="true"] { --rim: transparent; }
+  .ui-button[aria-busy="true"] { cursor: progress; }
+  /* Yuklanayotgan asosiy tugma rangini saqlaydi: bosilgani körinib turadi. */
+  .ui-button[data-variant="primary"][aria-busy="true"] { --fill: var(--btn-fill); --rim: rgb(255 255 255 / 0.2); color: var(--on-tint); opacity: 0.85; }
+
+  .ui-spinner { animation: ui-spin 900ms linear infinite; }
+  @keyframes ui-spin { to { transform: rotate(360deg); } }
+
+  /* Telefonda faqat belgisi qoladigan tugma: matni ekran öqiyçisi uçun saqlanadi. */
+  @media (max-width: 639.98px) {
+    .ui-button.btn-compact[data-variant] { gap: 0; width: var(--btn-h); padding-inline: 0; }
+    .ui-button.btn-compact[data-variant][data-icon] > .btn-icon { width: auto; border: 0; }
+    .btn-compact .btn-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   }
 
-  .ui-spinner {
-    animation: ui-spin 900ms linear infinite;
-  }
-  @keyframes ui-spin {
-    to {
-      transform: rotate(360deg);
-    }
-  }
+  /* ---------- Bir qatorli matn (Line) ---------- Siğmagani aylanadi: nusxasi ::after da, JS faqat harakatni yoqadi. */
+  .line { display: block; min-width: 0; max-width: 100%; overflow: hidden; overflow: clip visible; text-overflow: ellipsis; white-space: nowrap; }
+  .line-text { position: relative; }
+  .line[data-run] { text-overflow: clip; }
+  .line[data-run="on"] > .line-text { display: inline-block; }
+  .line[data-run="on"] > .line-text::after { content: attr(data-text); content: attr(data-text) / ""; position: absolute; top: 0; left: calc(100% + 48px); }
+  .line-still { overflow: hidden; }
+  @media (prefers-reduced-motion: reduce) { .line:not(.line-still) { overflow: auto hidden; scrollbar-width: none; text-overflow: clip; } }
+  @media print { .line { overflow: visible; white-space: normal; } .line-text::after { display: none; } .line-text { transform: none !important; } }
 
-  /* ---------- Teg ---------- */
-  /* 12 px yorliq: fon 10 % dan quyuq boʻlsa pushti matn 4.5:1 kontrastdan tushadi. */
-  .ui-tag[data-tone="art-1"] {
-    background: color-mix(in oklab, var(--art-1) 10%, transparent);
-    color: var(--art-1-text);
-  }
-  .ui-tag[data-tone="art-2"] {
-    background: color-mix(in oklab, var(--art-2) 18%, transparent);
-    color: var(--art-2-text);
-  }
-  .ui-tag[data-tone="art-3"] {
-    background: color-mix(in oklab, var(--art-3) 16%, transparent);
-    color: var(--art-3-text);
-  }
-  .ui-tag[data-tone="art-4"] {
-    background: color-mix(in oklab, var(--art-4) 16%, transparent);
-    color: var(--art-4-text);
-  }
-  .ui-tag[data-tone="art-5"] {
-    background: color-mix(in oklab, var(--art-5) 16%, transparent);
-    color: var(--art-5-text);
-  }
-  .ui-tag[data-tone="art-6"] {
-    background: color-mix(in oklab, var(--art-6) 16%, transparent);
-    color: var(--art-6-text);
-  }
-  .ui-tag[data-tone="art-7"] {
-    background: color-mix(in oklab, var(--art-7) 18%, transparent);
-    color: var(--art-7-text);
-  }
+  /* ---------- Sahifa sarlavhasi ---------- Yonidagi 48 px tugmalar bilan bir balandlikda. */
+  .page-title { min-width: 0; padding-block: calc((48px - 1.2em) / 2); font-size: var(--fs-display-l); font-weight: 600; letter-spacing: var(--ls-display-l); line-height: 1.2; overflow-wrap: anywhere; text-wrap: balance; }
+  @container (max-width: 47.99rem) { .page-title[data-long] { font-size: 1.15rem; } }
 
-  /* ---------- Tooltip ---------- */
-  .ui-tooltip {
-    animation: ui-fade-in var(--dur-ui) var(--ease-ui);
-    transform-origin: var(--radix-tooltip-content-transform-origin);
-  }
-  @keyframes ui-fade-in {
-    from {
-      opacity: 0;
-      transform: scale(0.96);
-    }
-    to {
-      opacity: 1;
-      transform: scale(1);
-    }
-  }
+  /* ---------- Havola ---------- Kök va qalin, ostiga heç qaçon çizilmaydi. */
+  .link { color: var(--link); font-weight: 600; transition: color 160ms var(--ease-ui); }
+  @media (hover: hover) { .link:hover { color: var(--link-hover); } }
 
-  /* ---------- Prose ---------- */
-  .ui-prose {
-    --prose-gap: 16px;
-  }
-  .ui-prose > * + * {
-    margin-top: var(--prose-gap);
-  }
-  .ui-prose > h2,
-  .ui-prose > h3 {
-    margin-top: 48px;
-  }
-  .ui-prose > h2 + *,
-  .ui-prose > h3 + * {
-    margin-top: 12px;
-  }
-  .ui-prose ul,
-  .ui-prose ol {
-    list-style: none;
-    padding: 0;
-    margin: 0;
-  }
-  .ui-prose ol {
-    counter-reset: prose-item;
-  }
-  .ui-prose li {
-    position: relative;
-  }
-  .ui-prose li + li {
-    margin-top: 8px;
-  }
-  /* Osilgan belgilar: nuqta va raqam matn chetidan tashqarida turadi. */
-  .ui-prose ul > li::before {
-    content: "";
-    position: absolute;
-    inset-inline-start: -1.1em;
-    top: 0.68em;
-    width: 0.35em;
-    height: 0.35em;
-    border-radius: 50%;
-    background: var(--ink-3);
-  }
-  .ui-prose ol > li::before {
-    counter-increment: prose-item;
-    content: counter(prose-item) ".";
-    position: absolute;
-    inset-inline-start: -1.9em;
-    min-width: 1.6em;
-    text-align: end;
-    color: var(--ink-3);
-    font-variant-numeric: tabular-nums;
-  }
-  .ui-prose figcaption {
-    margin-top: 8px;
-    font-size: var(--fs-small);
-    line-height: var(--lh-small);
-    color: var(--ink-3);
-  }
-  .ui-prose a {
-    color: var(--tint);
-    text-decoration: underline;
-    text-underline-offset: 0.18em;
-    text-decoration-thickness: 1px;
-  }
-  .ui-prose strong {
-    font-weight: var(--fw-display-strong);
-  }
+  /* ---------- Yuzalar ---------- */
+  .card-glass { border: 1px solid var(--line); background: var(--card-bg); }
+  .glass-strong { border: 1px solid var(--line); background: var(--surface); box-shadow: var(--shadow-3); }
+  .card-link { transition: border-color 180ms var(--ease-ui), background-color 180ms var(--ease-ui), transform 160ms var(--ease-ui); }
+  @media (hover: hover) { .card-link:hover { border-color: var(--glass-lit); } }
 
-  /* ---------- Media: halqa video, film va muqova oʻrni ---------- */
-  /* Picture: <picture> oʻrami qutisiz, joylashuvni ichidagi <img> belgilaydi (next/image dagi kabi). */
-  picture.picture {
-    display: contents;
-  }
-  /* <source> ota qutisiz qolganda flex/grid bandiga aylanadi va gap oladi (belgi 16–24 px surilardi). */
-  picture.picture > source {
-    display: none;
-  }
-  .picture-fill {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-  }
-  .picture-blur {
-    background-size: cover;
-    background-position: center;
-  }
-  .media-video {
-    position: relative;
-    width: 100%;
-    height: 100%;
-  }
-  .media-video video {
-    display: block;
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-  }
-  /* Film kesilmaydi: nisbat mos kelmasa sahifa zaminida hoshiya, qora emas. */
-  .media-film video {
-    object-fit: contain;
-    background: var(--bg);
-  }
-  /* Media ustidagi oyna boshqaruvi: tusi matnli oyna chegarasidan tushmaydi, belgi har kadrda koʻrinadi. */
-  .media-video-control {
-    position: absolute;
-    right: 16px;
-    bottom: 16px;
-    width: var(--hit-min);
-    height: var(--hit-min);
-    display: grid;
-    place-items: center;
-    cursor: pointer;
-    transition: scale 200ms var(--ease-ui);
-  }
-  .media-film-cover {
-    position: absolute;
-    inset: 0;
-    display: grid;
-    place-items: center;
-  }
-  /* Yozuvsiz ijro tugmasi: nomi aria-label orqali beriladi. */
-  .media-film-play {
-    display: grid;
-    place-items: center;
-    width: 56px;
-    height: 56px;
-    /* Shisha sirtlar squircle burchakli: ijro tugmasi esa aniq doira. */
-    corner-shape: round;
-    cursor: pointer;
-    transition: scale 200ms var(--ease-ui);
-  }
-  @media (hover: hover) {
-    .media-film-play:hover {
-      scale: 1.06;
-    }
-  }
-  .media-video-control:active,
-  .media-film-play:active {
-    scale: 0.97;
-  }
-  /* Uchburchak optik markazda koʻrinishi uchun uchi tomon 1 px siljiydi. */
-  .icon-play {
-    translate: 1px 0;
-  }
-  /* Surat kutilayotgan muqova: neytral yengil zamin va kichik belgi (bezak rangi yoʻq). */
-  .news-cover-placeholder {
-    position: absolute;
-    inset: 0;
-    display: grid;
-    place-items: center;
-    background: color-mix(in oklab, var(--ink) 6%, var(--surface-2));
-    color: var(--ink-3);
-  }
-
-  /* ---------- Tugma shakli ----------
-     Kapsula emas, toʻrtburchak; ichida 3 px chekinishda nozik chiziq. Material oyna (materials.css):
-     bosh tugma pushti tusli muz, ustiga kelinganda tiniq muzga aylanadi. */
-  :root .ui-button[data-variant="primary"],
-  :root .ui-button[data-variant="glass"]:not([data-icon="only"]) {
-    position: relative;
-    isolation: isolate;
-  }
-  :root .ui-button[data-variant="primary"]::before,
-  :root .ui-button[data-variant="glass"]:not([data-icon="only"])::before {
-    content: "";
-    position: absolute;
-    inset: 3px;
-    border: 1px solid color-mix(in oklab, currentColor 34%, transparent);
-    border-radius: calc(var(--radius-control) - 3px);
-    pointer-events: none;
-  }
-
-  /* Markazdagi sarlavha oʻz kengligida muvozanatlanadi. */
-  .heading-center {
-    text-align: center;
-    margin-inline: auto;
-  }
-
-  /* ---------- Media ramkasi ----------
-     Nisbati qulflangan toʻrtburchak, ichida bezak yoʻq. */
-  .media-frame {
-    position: relative;
-    width: 100%;
-    aspect-ratio: var(--frame-ratio);
-    border-radius: var(--radius-media);
-    overflow: hidden;
-    background: var(--surface-2);
-    isolation: isolate;
-  }
-  .media-frame-media {
-    position: absolute;
-    inset: 0;
-    border-radius: inherit;
-    overflow: hidden;
-  }
-  .media-frame-media > * {
-    display: block;
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-  }
-
-  /* ---------- Tashkilot belgisi ----------
-     Belgi (BrandLogo): har ohangda bir xil, filtrsiz. */
-  .brand-logo {
-    flex: none;
-  }
-  /* Logotip yozuvi: tashkilot nomi bosh harflar bilan. */
-  .brand-name {
-    font-family: var(--font-display);
-    font-weight: 800;
-    line-height: 1.1;
+  /* ---------- Holat ---------- Ikki burçagi qiyilgan plaşka: rangi yaxlit, harflari katta. */
+  .tag-plate {
+    --tone: #475569;
+    --tone-ink: #ffffff;
+    --ch: 6px;
+    display: inline-flex;
+    max-width: 100%;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    padding: 5px 10px;
+    background: var(--tone);
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.18), inset 0 0 0 1px rgb(255 255 255 / 0.12);
+    color: var(--tone-ink);
+    font-size: 0.7647rem;
+    font-weight: 600;
+    line-height: 1.2;
     letter-spacing: 0.04em;
     text-transform: uppercase;
-    color: var(--brand-ink);
+    white-space: nowrap;
+    clip-path: polygon(var(--ch) 0, 100% 0, 100% calc(100% - var(--ch)), calc(100% - var(--ch)) 100%, 0 100%, 0 var(--ch));
   }
-  @media (forced-colors: active) {
-    .brand-logo {
-      forced-color-adjust: none;
-    }
-  }
+  .tag-plate[data-tone="success"] { --tone: #15803d; }
+  .tag-plate[data-tone="warning"] { --tone: #e08c10; --tone-ink: #1c1917; }
+  .tag-plate[data-tone="danger"] { --tone: #c81e1e; }
+  .tag-plate[data-tone="info"] { --tone: #2563eb; }
+  .tag-plate[data-tone="ink"] { --tone: var(--ink); --tone-ink: var(--surface); }
 
-  /* Surat kutilayotgan portret: sahifa zaminidan bir pogʻona iliq tus, markazda belgi. */
-  .portrait-frame-placeholder {
-    display: grid;
-    place-items: center;
-    background: color-mix(in oklab, var(--ink) 5%, var(--surface));
-  }
-  .portrait-frame-placeholder {
-    position: absolute;
-    inset: 0;
-  }
-  /* Katta portretda belgi ramkaga mos: tor kartada kichrayadi, kengida 96 px dan oshmaydi. */
-  .portrait-frame-placeholder > .brand-logo {
-    width: min(96px, 36%);
-    height: auto;
-  }
+  /* ---------- Yordamçi yozuv ---------- */
+  .ui-tooltip { background: var(--surface-2); color: var(--ink); border: 1px solid var(--line-strong); box-shadow: var(--shadow-2); }
 
-  /* ---------- Oʻqish chizigʻi ----------
-     Holatni bildiradi, shu sabab matn oltini ishlatiladi (3:1 kontrast). */
-  .reading-progress {
-    position: fixed;
-    top: var(--safe-top);
-    left: 0;
-    right: 0;
-    z-index: var(--z-header);
-    height: 2px;
-    background: var(--accent-text);
-    transform: scaleX(var(--progress, 0));
-    transform-origin: left center;
-    pointer-events: none;
+  /* ---------- Tanlovlar ---------- Bir qatorda suriladi, telefonda ekran çetigaça çiqadi. */
+  .chips {
+    display: flex;
+    gap: 8px;
+    margin-inline: calc(var(--page-pad, 16px) * -1);
+    padding: 2px var(--page-pad, 16px);
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
   }
-}
-
-/* Qatlamdan tashqarida, shu sabab t-body-l utilitasidagi 400 qalinlikdan ustun. */
-:root .ui-pullquote-text {
-  font-weight: 500;
-}
-
-/* Unbounded keng shrift: telefonda eng uzun soʻz («конфиденциальности») sarlavha oʻlchamida ekranga
-   sigʻmaydi. Boʻgʻin koʻchiriladi, lugʻati yoʻq brauzerda esa soʻz chetda boʻlinadi. */
-@media (max-width: 599px) {
-  :root :is(.t-display-xl, .t-display-l, .t-h1, .t-h2) {
-    hyphens: auto;
-    overflow-wrap: break-word;
-  }
-}
-
-@layer components {
-  /* Belgili punkt: chapdagi plitkada belgi skroll bilan ikki yoʻnalishda chiziladi (view timeline). */
-  .feature {
-    position: relative;
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr);
-    column-gap: 16px;
-    row-gap: 4px;
-    align-items: center;
-    isolation: isolate;
-  }
-  .feature > :not(.feature-icon) {
-    grid-column: 2;
-  }
-  /* Belgi matn blokining (yorliq + qiymat) vertikal markazida: katakchalar bir tekis koʻrinadi. */
-  .feature > .feature-icon {
-    grid-column: 1;
-    grid-row: span 2;
-    align-self: center;
-  }
-  /* Yorliq faqat ekran oʻquvchisi uchun: koʻzga belgi va asosiy matn bir qatorda koʻrinadi. */
-  li.feature > .feature-icon,
-  .feature:has(> dt.sr-only) > .feature-icon {
-    grid-row: auto;
-    align-self: center;
-  }
-  .feature-icon {
-    display: inline-grid;
-    place-items: center;
+  .chips::-webkit-scrollbar { display: none; }
+  .chip {
+    display: inline-flex;
     flex: none;
-    width: 44px;
+    align-items: center;
+    gap: 8px;
     height: 44px;
-    border-radius: var(--radius-control);
-    color: var(--accent-text);
-    /* Muz, yaltiroq va qirra: materials.css (belgi plitkalari ham kichik oyna). */
-    transition: box-shadow var(--dur-ui) var(--ease-ui);
-  }
-  .feature-icon svg {
-    stroke-dasharray: 90;
-    stroke-dashoffset: 0;
-  }
-  @supports (animation-timeline: view()) {
-    @media (prefers-reduced-motion: no-preference) {
-      :root:not([data-motion="off"]) .feature-icon svg {
-        animation: feature-draw linear both;
-        animation-timeline: view();
-        animation-range: entry 5% cover 40%;
-      }
-    }
-  }
-  @keyframes feature-draw {
-    from {
-      stroke-dashoffset: 90;
-    }
-    to {
-      stroke-dashoffset: 0;
-    }
-  }
-  /* Qorongʻi lentada (UPOP, lojuvard boʻlimlar) plitka yorugʻ oltinda: toʻq oltin koʻrinmay qolardi. */
-  :root [data-tone="dark"] .feature {
-    --accent-text: #e3c46e;
-  }
-}
-
-/* BIIB fakt-roʻyxati (dl) — detail-grid oʻrnini bosadi: yacheyka-ramkalarsiz, chapga tekis. */
-@layer components {
-  .fact-list {
-    display: grid;
-    grid-template-columns: max-content minmax(0, 1fr);
-    column-gap: 24px;
-    row-gap: 16px;
-    align-items: baseline;
-  }
-  .fact-list dt {
-    font-family: var(--font-ui);
-    font-size: var(--fs-micro);
-    font-weight: 600;
-    color: var(--ink-3);
-  }
-  .fact-list dd {
-    margin: 0;
-    font-family: var(--font-ui);
-    font-size: var(--fs-small, 0.875rem);
+    padding-inline: 16px;
+    border-radius: 8px;
+    color: var(--ink-2);
     font-weight: 500;
-    color: var(--ink);
-    min-width: 0;
+    white-space: nowrap;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    transition: color 160ms var(--ease-ui);
   }
+  /* Şişa rangi plastina qoidasidan keyin beriladi. Tanlangani: oltin çet. */
+  .chip { --cut: 10px; --fill: var(--glass); --rim: var(--glass-edge); --rim-cut: var(--glass-cut); --band: var(--glass-band); }
+  .chip:is([aria-pressed="true"], [aria-checked="true"], [aria-current="page"], [data-active="true"]) { --edge: 1.5px; --fill: var(--surface-2); --rim: var(--accent); --rim-cut: transparent; color: var(--ink); }
+  .chip:disabled { cursor: progress; }
+  @media (hover: hover) { .chip:not([aria-pressed="true"], [aria-checked="true"], :disabled):hover { --rim: var(--glass-lit); color: var(--ink); } }
+
+  /* Yoqiş va öçiriş (SwitchRow). */
+  .switch { position: relative; flex: none; width: 52px; height: 32px; border-radius: 16px; background: var(--surface-3); box-shadow: inset 0 0 0 1px var(--line-strong); transition: background-color 180ms var(--ease-ui); }
+  .switch::after { content: ""; position: absolute; top: 4px; left: 4px; width: 24px; height: 24px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgb(0 0 0 / 0.3); transition: transform 180ms var(--ease-ui); }
+  [aria-checked="true"] > .switch { background: var(--tint); box-shadow: none; }
+  [aria-checked="true"] > .switch::after { transform: translateX(20px); }
+
+  /* Köriniş almaştirgiç (Segmented, Tabs). */
+  .segmented {
+    position: relative;
+    display: flex;
+    min-height: var(--input-h);
+    align-items: stretch;
+    gap: 4px;
+    padding-inline: 4px;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    background: var(--card-bg);
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .segmented::-webkit-scrollbar { display: none; }
+  /* Barmoq uçun maydon idişning butun balandligi, plastina undan 4 px kiçik. */
+  .segment {
+    --cut: 9px;
+    --gap-y: 4px;
+    display: inline-flex;
+    flex: 1 0 auto;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding-inline: 14px;
+    border-radius: 12px;
+    color: var(--ink-2);
+    font-size: var(--fs-label);
+    font-weight: 500;
+    line-height: 1.2;
+    white-space: nowrap;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    transition: color 160ms var(--ease-ui);
+  }
+  .segment:is([aria-current="page"], [data-state="active"], [aria-pressed="true"]) { --fill: var(--surface-2); --rim: var(--glass-edge); --rim-cut: var(--glass-cut); --band: var(--glass-band); color: var(--ink); }
+  @media (hover: hover) { .segment:hover { color: var(--ink); } }
+  @media (min-width: 640px) { .segmented { display: inline-flex; } .segment { flex: none; } }
+  @media (max-width: 639.98px) { .segmented { gap: 2px; } .segment { padding-inline: 9px; } }
+
+  /* Tugma yonidagi menyu. */
+  .menu-panel {
+    z-index: var(--z-modal);
+    min-width: 15rem;
+    max-width: calc(100vw - 32px);
+    padding: 8px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-card);
+    background: var(--surface);
+    color: var(--ink);
+    box-shadow: var(--shadow-3);
+  }
+  /* Oçiladigan bölim (Disclosure): iç qismi yumşoq çiqadi. */
+  .disclosure[open] > :not(summary) { animation: rise-in 240ms var(--ease-out) backwards; }
+
+  /* ---------- Maʼlumot röyxati (dl) ---------- */
+  .fact-list { display: grid; grid-template-columns: max-content minmax(0, 1fr); column-gap: 24px; row-gap: 14px; align-items: baseline; }
+  .fact-list dt { font-size: var(--fs-small); color: var(--ink-3); }
+  .fact-list dd { margin: 0; min-width: 0; color: var(--ink); }
   @media (max-width: 599px) {
-    .fact-list { grid-template-columns: 1fr; row-gap: 4px; }
+    .fact-list { grid-template-columns: 1fr; row-gap: 2px; }
     .fact-list dd { margin-bottom: 12px; }
   }
+  /* Jadval: keng ekranda. Matn çapda, son öngda, hammasi bir qatorda; telefonda örniga `Rows`. */
+  .data-table { width: 100%; table-layout: fixed; border-collapse: collapse; }
+  .data-table th { padding: 14px 10px; color: var(--ink-3); font-size: var(--fs-small); font-weight: 500; text-align: left; white-space: nowrap; }
+  .data-table td { padding: 12px 10px; border-top: 1px solid var(--line); vertical-align: middle; }
+  .data-table :is(th, td):first-child { padding-left: 24px; }
+  .data-table :is(th, td):last-child { padding-right: 24px; }
+  .data-table :is(th, td).num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  @media (hover: hover) { .data-table tbody tr:hover { background: var(--glass); } }
+
+  /* Belgili qatorlar (InfoRow): telefonda bitta, keng ekranda ikkita ustun. Karta `overflow-hidden` bölsin. */
+  /* Bir yoki ikki ustun: ekranga emas, röyxatning öz kengligiga qarab. */
+  .split-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, max(16rem, (100% - 32px) / 2)), 1fr)); column-gap: 32px; margin-top: -1px; }
+  .split-list > li { min-width: 0; border-top: 1px solid var(--line); }
+  .fact-table { display: grid; grid-template-columns: 1fr; gap: 1px; border: 1px solid var(--line); border-radius: var(--radius-control); background: var(--line); overflow: hidden; }
+  .fact-table > div { display: flex; min-width: 0; flex-direction: column; gap: 2px; padding: 10px 14px; background: var(--surface-2); }
+  .fact-table > div > dt { font-size: var(--fs-micro); color: var(--ink-3); }
+  .fact-table > div > dd { margin: 0; min-width: 0; color: var(--ink); }
+  @media (min-width: 600px) { .fact-table { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 }
 
-/* Fakt jadvali — chegarali yacheykalar panjarasi (gridlines = 1px gap + line fon). */
+/* ---------- Oyna (components/ui/dialog.tsx) ----------
+   Telefonda pastki varaq, keng ekranda markazdagi oyna. Utilitalar (max-w-*, p-0) ustun keladi. */
 @layer components {
-  .fact-table {
+  .dialog-panel {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: var(--z-modal);
     display: grid;
-    grid-template-columns: 1fr;
-    gap: 1px;
-    background: var(--line);
-    border: 1px solid var(--line);
-    border-radius: var(--radius-control);
-    overflow: hidden;
-  }
-  .fact-table > div {
-    background: var(--surface-2);
-    padding: 10px 14px;
-    display: flex;
-    flex-direction: column;
-    gap: 3px;
-    min-width: 0;
-  }
-  .fact-table > div > dt {
-    font-family: var(--font-ui);
-    font-size: var(--fs-micro);
-    font-weight: 600;
-    color: var(--ink-3);
-  }
-  .fact-table > div > dd {
-    margin: 0;
-    font-family: var(--font-ui);
-    font-size: var(--fs-small, 0.875rem);
-    font-weight: 500;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 20px;
+    max-height: calc(100dvh - var(--safe-top) - 24px);
+    padding: 20px 20px calc(20px + var(--safe-bottom));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    border-radius: var(--radius-panel) var(--radius-panel) 0 0;
+    background: var(--surface);
     color: var(--ink);
-    min-width: 0;
+    box-shadow: var(--shadow-3);
+    outline: none;
   }
-  @media (min-width: 600px) {
-    .fact-table { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  @media (max-width: 639.98px) {
+    .dialog-panel { max-width: none; }
+  }
+  @media (min-width: 640px) {
+    .dialog-panel {
+      inset: 50% auto auto 50%;
+      translate: -50% -50%;
+      width: calc(100% - 2rem);
+      max-width: 32rem;
+      max-height: calc(100dvh - 2rem);
+      padding: 24px;
+      border: 1px solid var(--line);
+      border-radius: var(--radius-panel);
+    }
   }
 }
 
-/* ---------- Sahifa sarlavhasidagi amallar (telefon) ----------
-   Utilitalar qatlamida: tugma o'lchami/şrifti Tailwind utilitalaridan ham ustun kelişi kerak.
-   compact: ro'yxat sahifalari. "Qöşiş" (+) tugmasi sarlavha qatorida faqat belgiga qisqaradi;
-     matn font-size:0 bilan yaşiriladi, ekran öqiyçisi uni öqiydi. Boşqa tugmalar matni bilan
-     qoladi: tuşunarsiz belgiga aylanmaydi, sığmasa keyingi qatorga ötadi.
-   stretch: kartoçka sahifalari (orqaga tugmasi bor). Amallar doim sarlavha ostida; ikki va
-     undan ortiq bölsa butun kenglikda teng bölinadi, belgili tugmalar (…) öz ölçamida qoladi. */
-@layer utilities {
-  @media (max-width: 639.98px) {
-    /* Sarlavha qatoridagi barça tugmalar bir xil 40 px: sahifadan sahifaga sakramaydi. */
-    [data-header-actions] > .ui-button {
-      --btn-h: var(--control-s);
-    }
-    [data-header-actions="compact"] > .ui-button:has(svg.tabler-icon-plus):not([data-icon="only"]) {
-      width: var(--btn-h);
-      padding-inline: 0;
-      gap: 0;
-      font-size: 0;
-      letter-spacing: 0;
-    }
-    /* Kartoçkada amallar doim sarlavha ostida: sarlavha va holat belgisi bölinib ketmaydi. */
-    [data-header-actions="stretch"] {
-      width: 100%;
-    }
-    [data-header-actions="stretch"]:has(> :nth-child(2)) > * {
-      flex: 1 1 auto;
-    }
-    [data-header-actions="stretch"] > [data-icon="only"],
-    [data-header-actions="stretch"] > [aria-label]:has(> svg:only-child) {
-      flex: none;
-    }
+/* Qidiruv oynasi: telefonda ham tepada, klaviatura natijalarni yopib qöymasin. */
+@layer components {
+  .dialog-panel.search-panel {
+    inset: calc(var(--safe-top) + 8px) 8px auto;
+    grid-template-rows: auto minmax(0, 1fr);
+    gap: 0;
+    padding: 0;
+    max-height: min(70dvh, 34rem);
+    overflow: hidden;
+    border-radius: var(--radius-card);
+  }
+  @media (min-width: 640px) {
+    .dialog-panel.search-panel { inset: 12% auto auto 50%; translate: -50% 0; max-width: 36rem; }
   }
 }

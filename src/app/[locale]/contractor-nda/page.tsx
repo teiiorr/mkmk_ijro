@@ -5,8 +5,9 @@ import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { externalCompanies } from "@/lib/db/schema";
 import { acceptNda } from "@/server/actions/projects";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
+import { IconCheck } from "@tabler/icons-react";
+import { Button } from "@/components/ui-biib/Button";
+import { Card } from "@/components/ui-biib/Card";
 
 export default async function NdaPage() {
   const session = await auth();
@@ -24,19 +25,15 @@ export default async function NdaPage() {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center p-6">
-      <Card className="max-w-2xl w-full">
-        <CardHeader className="px-7 pt-8">
-          <CardTitle className="text-2xl tracking-tight">{t("contractor.nda.title")}</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-4 px-7 pb-8 text-base leading-relaxed">
-          <p>{t("contractor.nda.description1")}</p>
-          <p>{t("contractor.nda.description2")}</p>
-          <form action={accept} className="pt-2">
-            <Button type="submit" size="lg" className="w-full sm:w-auto">{t("contractor.nda.acceptBtn")}</Button>
-          </form>
-        </CardContent>
+    <main className="mx-auto flex min-h-dvh w-full max-w-2xl flex-col justify-center px-4 py-8">
+      <Card className="flex flex-col gap-5">
+        <h1 className="t-h1">{t("contractor.nda.title")}</h1>
+        <p>{t("contractor.nda.description1")}</p>
+        <p>{t("contractor.nda.description2")}</p>
+        <form action={accept} className="flex justify-end">
+          <Button type="submit" icon={IconCheck}>{t("contractor.nda.acceptBtn")}</Button>
+        </form>
       </Card>
-    </div>
+    </main>
   );
 }

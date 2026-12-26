@@ -5,9 +5,10 @@ import { timeAgo } from "@/lib/dates";
 import { listContractorsWithProjects } from "@/server/queries/projects";
 import { getReviewQueue } from "@/server/queries/stages";
 import { CreateStudioButton } from "@/components/contractor/studio-crud-dialogs";
-import { StudioGrid } from "@/components/contractor/studio-grid";
+import { StudioList } from "@/components/contractor/studio-list";
 import { ReviewQueuePanel } from "@/components/contractor/review-queue-panel";
 import { canViewContractorChats, isContractorManager } from "@/lib/permissions/contractors";
+import { BackToProjects } from "@/components/layout/nav/ProjectSections";
 import { PageHeader } from "@/components/ui-biib/PageHeader";
 import { Segmented } from "@/components/ui-biib/Segmented";
 import { countPendingRequests } from "@/server/queries/studio";
@@ -25,24 +26,14 @@ export default async function ContractorsPage() {
   return (
     <div>
       <PageHeader
+        back={<BackToProjects />}
         title={t("contractors.pageTitle")}
         actions={canManage && <CreateStudioButton />}
         tools={
           <Segmented
             items={[
               { href: "/contractors", label: t("contractors.pageTitle"), active: true },
-              {
-                href: "/contractors/requests",
-                active: false,
-                label: (
-                  <span className="inline-flex items-center gap-1.5">
-                    {t("studio.staffQueue.link")}
-                    {pendingRequests > 0 && (
-                      <span className="tabular-nums text-[var(--warning)]">{pendingRequests}</span>
-                    )}
-                  </span>
-                ),
-              },
+              { href: "/contractors/requests", label: t("studio.staffQueue.link"), active: false, count: pendingRequests },
             ]}
           />
         }
@@ -51,11 +42,17 @@ export default async function ContractorsPage() {
       <div className="flex min-w-0 flex-col gap-8 lg:gap-12">
         {canManage && <ReviewQueuePanel groups={reviewGroups} />}
 
-        <StudioGrid
+        <StudioList
           studios={rows.map((c) => ({
-            ...c,
-            rating: c.rating as string | null,
-            lastOnlineLabel: c.lastLoginAt ? timeAgo(c.lastLoginAt, locale) : null,
+            id: c.id,
+            name: c.name,
+            contactPerson: c.contactPerson,
+            contactPhone: c.contactPhone,
+            status: c.status,
+            logoUrl: c.logoUrl,
+            projects: c.projects.map(({ id, name }) => ({ id, name })),
+            waiting: c.waiting,
+            lastOnline: c.lastLoginAt ? timeAgo(c.lastLoginAt, locale) : null,
           }))}
         />
       </div>

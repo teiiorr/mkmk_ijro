@@ -16,6 +16,12 @@ export const POSITION_LEVEL: Record<Position, number> = {
   kontragent: 100,
 };
 
+/** Tanlov röyxatlari uçun xodim lavozimlari, yuqoridan pastga (kontragent kirmaydi). */
+export const STAFF_POSITIONS = [
+  "direktor", "orinbosar", "koordinator", "bolim_boshligi",
+  "bosh_mutaxassis", "yetakchi_mutaxassis", "mutaxassis", "hr",
+] as const satisfies readonly Position[];
+
 export function getPositionLevel(p: Position): number {
   return POSITION_LEVEL[p] ?? 999;
 }

@@ -1,5 +1,6 @@
 import { useTranslations } from "next-intl";
 import {
+  IconCalendarOff,
   IconCircleCheck as CircleCheck,
   IconAlarm as Alarm,
   IconArrowsShuffle as ArrowsShuffle,
@@ -7,9 +8,10 @@ import {
   IconFolderPlus as Sparkles,
   IconMessageCircle as MessageCircle,
 } from "@tabler/icons-react";
+import { EmptyState } from "@/components/empty-state";
 import { Section } from "@/components/ui-biib/Section";
 import { Card } from "@/components/ui-biib/Card";
-import { Rows, Row } from "@/components/ui-biib/Rows";
+import { Rows, Row, RowText } from "@/components/ui-biib/Rows";
 import { Status } from "@/components/ui-biib/Status";
 import { formatDateTime } from "@/lib/dates";
 import { localizeName } from "@/lib/names";
@@ -41,19 +43,17 @@ export function WeekEvents({ events, locale }: { events: WeeklyEvents; locale: s
   const stageHref = (projectId: string, stageId: string) => `/projects/${projectId}/stages/${stageId}`;
 
   return (
-    <Section title={t("whatHappened")} headingLevel={3}>
-      <Card bare className="px-5 sm:px-6">
+    <Section title={t("whatHappened")} >
+      <Card>
         {empty ? (
-          <p className="py-6 text-center t-small text-[var(--ink-3)]">{t("empty")}</p>
+          <EmptyState compact icon={IconCalendarOff} title={t("empty")} />
         ) : (
-          <div className="flex min-w-0 flex-col gap-6 py-1">
+          <div className="flex min-w-0 flex-col gap-6">
             {(studioRequests.opened > 0 || studioRequests.decided > 0) && (
               <Rows>
                 <Row href="/contractors/requests">
                   <MessageCircle className="size-[18px] shrink-0 text-[var(--ink-3)]" aria-hidden />
-                  <span className="min-w-0 flex-1 text-[0.9375rem] font-medium text-[var(--ink)]">
-                    {t("studioRequests", { opened: studioRequests.opened, decided: studioRequests.decided })}
-                  </span>
+                  <RowText title={t("studioRequests", { opened: studioRequests.opened, decided: studioRequests.decided })} />
                 </Row>
               </Rows>
             )}
@@ -61,7 +61,7 @@ export function WeekEvents({ events, locale }: { events: WeeklyEvents; locale: s
             {completedStages.length > 0 && (
               <BriefGroup
                 title={t("completedStages")}
-                icon={<CircleCheck className="size-4" />}
+                icon={<CircleCheck className="size-5" />}
                 tone="success"
                 items={completedStages}
                 getKey={(s) => `${s.stageId}-${s.at.getTime()}`}
@@ -81,7 +81,7 @@ export function WeekEvents({ events, locale }: { events: WeeklyEvents; locale: s
             {crossedDeadline.length > 0 && (
               <BriefGroup
                 title={t("crossedDeadline")}
-                icon={<Alarm className="size-4" />}
+                icon={<Alarm className="size-5" />}
                 tone="danger"
                 items={crossedDeadline}
                 getKey={(s) => s.stageId}
@@ -108,7 +108,7 @@ export function WeekEvents({ events, locale }: { events: WeeklyEvents; locale: s
             {deadlineMoves.length > 0 && (
               <BriefGroup
                 title={t("deadlineMoves")}
-                icon={<ArrowsShuffle className="size-4" />}
+                icon={<ArrowsShuffle className="size-5" />}
                 tone="warning"
                 items={deadlineMoves}
                 getKey={(m, i) => `${m.stageId}-${m.at.getTime()}-${i}`}
@@ -117,13 +117,7 @@ export function WeekEvents({ events, locale }: { events: WeeklyEvents; locale: s
                   <Row href={stageHref(m.projectId, m.stageId)}>
                     <BriefRow
                       primary={m.projectName}
-                      secondary={
-                        <>
-                          {m.stageName}
-                          {m.by ? `, ${localizeName(m.by, locale)}` : ""}
-                          {m.viaStudio ? `, ${t("viaStudio")}` : ""}
-                        </>
-                      }
+                      secondary={[m.stageName, m.by && localizeName(m.by, locale), m.viaStudio && t("viaStudio")].filter(Boolean).join(", ")}
                       meta={
                         <span title={formatDateTime(m.at, locale)}>
                           {m.oldValue ? `${numericDay(m.oldValue)} → ` : "→ "}
@@ -141,7 +135,7 @@ export function WeekEvents({ events, locale }: { events: WeeklyEvents; locale: s
             {payments.length > 0 && (
               <BriefGroup
                 title={t("payments")}
-                icon={<Cash className="size-4" />}
+                icon={<Cash className="size-5" />}
                 items={payments}
                 getKey={(p, i) => `${p.stageId}-${p.paidAt.getTime()}-${i}`}
                 moreLabel={more}
@@ -164,7 +158,7 @@ export function WeekEvents({ events, locale }: { events: WeeklyEvents; locale: s
             {newProjects.length > 0 && (
               <BriefGroup
                 title={t("newProjects")}
-                icon={<Sparkles className="size-4" />}
+                icon={<Sparkles className="size-5" />}
                 tone="success"
                 items={newProjects}
                 getKey={(p) => p.id}

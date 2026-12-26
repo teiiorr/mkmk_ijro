@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
-import { eq, sql } from "drizzle-orm";
+import { sql } from "drizzle-orm";
 import { auth } from "@/lib/auth";
 import { canSeeEmployees } from "@/lib/permissions/employees";
 import { db } from "@/lib/db";
@@ -25,12 +25,11 @@ export default async function NewEmployeePage() {
       .where(sql`${users.position} in ('direktor','orinbosar','koordinator','bolim_boshligi','bosh_mutaxassis','yetakchi_mutaxassis') AND ${users.status} = 'active' AND ${users.hidden} = false`)
       .orderBy(users.fullName),
   ]);
-  void eq;
 
   return (
     <div>
       <PageHeader title={t("employees.newTitle")} back={<BackButton fallbackHref="/employees" />} />
-      <Card solid className="max-w-2xl">
+      <Card className="max-w-3xl">
         <InviteEmployeeForm departments={dept} managers={mgrs} />
       </Card>
     </div>

@@ -1,7 +1,8 @@
 "use client";
 import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
-import { IconEye as Eye, IconEyeOff as EyeOff } from "@tabler/icons-react";
+import { IconEye, IconEyeOff } from "@tabler/icons-react";
+import { Button } from "@/components/ui-biib/Button";
 import { installMoneyPrivacy } from "@/lib/privacy/money-privacy";
 import { cn } from "@/lib/utils";
 
@@ -25,20 +26,5 @@ export function PrivacyToggle({ className }: { className?: string }) {
   }
 
   const label = hidden ? t("show") : t("hide");
-  return (
-    <button
-      type="button"
-      onClick={toggle}
-      aria-pressed={hidden}
-      aria-label={label}
-      title={label}
-      className={cn(
-        "grid size-10 shrink-0 place-items-center rounded-full transition-colors",
-        hidden ? "bg-[color-mix(in_oklab,var(--tint)_14%,transparent)] text-[var(--tint)]" : "text-[var(--ink-2)] hover:bg-[var(--surface-2)] hover:text-[var(--ink)]",
-        className,
-      )}
-    >
-      {hidden ? <EyeOff className="size-5" aria-hidden /> : <Eye className="size-5" aria-hidden />}
-    </button>
-  );
+  return <Button iconOnly variant="ghost" icon={hidden ? IconEyeOff : IconEye} aria-pressed={hidden} aria-label={label} onClick={toggle} className={cn(hidden && "text-[var(--accent-text)]", className)} />;
 }

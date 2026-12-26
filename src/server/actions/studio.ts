@@ -80,7 +80,7 @@ async function projectName(projectId: string): Promise<string> {
 
 const statusSchema = z.object({
   projectId: z.string().uuid(),
-  text: z.string().trim().max(2000),
+  text: z.string().trim().max(5000),
 });
 
 export async function updateProjectCurrentStatus(input: { projectId: string; text: string }): Promise<ActionResult> {

@@ -548,7 +548,7 @@ export async function getFinanceAnomalies(): Promise<{
         FROM stage_payments sp
         WHERE sp.stage_id = ps.id
       ) pay ON true
-      WHERE ps.planned_amount IS NOT NULL AND pay.paid > ps.planned_amount
+      WHERE p.deleted_at IS NULL AND ps.planned_amount IS NOT NULL AND pay.paid > ps.planned_amount
       ORDER BY (pay.paid - ps.planned_amount) DESC
       LIMIT ${ANOMALY_LIMIT}
     `) as unknown as Promise<
@@ -573,7 +573,8 @@ export async function getFinanceAnomalies(): Promise<{
         sum(ps.planned_amount)::text AS stages_total
       FROM projects p
       JOIN project_stages ps ON ps.project_id = p.id
-      WHERE p.project_type_id IS NOT NULL
+      WHERE p.deleted_at IS NULL
+        AND p.project_type_id IS NOT NULL
         AND p.budget IS NOT NULL
         AND p.status <> 'cancelled'
       GROUP BY p.id
@@ -592,9 +593,12 @@ export async function getFinanceAnomalies(): Promise<{
       FROM projects p
       JOIN project_stages ps ON ps.project_id = p.id
       WHERE p.project_type_id IS NOT NULL
+        AND p.deleted_at IS NULL
         AND p.status NOT IN ('completed', 'cancelled')
       GROUP BY p.id
+      -- Umumiy summasi yozilgan va bosqiçlarga umuman bölinmagan loyiha xato emas.
       HAVING count(*) FILTER (WHERE ps.planned_amount IS NULL) > 0
+        AND (p.budget IS NULL OR count(ps.planned_amount) > 0)
       ORDER BY missing_count DESC, p.name ASC
       LIMIT ${ANOMALY_LIMIT}
     `) as unknown as Promise<{ project_id: string; project_name: string; missing_count: number; total_stages: number }[]>,

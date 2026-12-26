@@ -1,8 +1,11 @@
 "use client";
 import * as React from "react";
 import { useTranslations } from "next-intl";
-import { IconUpload as Upload, IconX as X, IconFileText as FileText } from "@tabler/icons-react";
+import { IconUpload, IconX } from "@tabler/icons-react";
+import { FileKindIcon } from "@/components/files/file-kind-icon";
+import { Button } from "@/components/ui-biib/Button";
 import { cn } from "@/lib/utils";
+import { Line } from "@/components/ui-biib/Line";
 
 type Props = Omit<React.InputHTMLAttributes<HTMLInputElement>, "type" | "className"> & {
   className?: string;
@@ -13,20 +16,22 @@ type Props = Omit<React.InputHTMLAttributes<HTMLInputElement>, "type" | "classNa
    * öqimasdan. `onChange` ham baribir işga tuşadi.
    */
   onFileChange?: (file: File | null) => void;
+  /** Çeklov izohi: masalan, eng katta hajm. */
+  hint?: string;
 };
 
 /**
  * Ikki holatli fayl tanlagiç:
  *
- *   böş   → töliq kenglikdagi çiziqli dropzone (istalgan joyga bosing / faylni tortib taşlang)
- *   töla  → ixcham qator: fayl belgisi, fayl nomi, almaştiriş, tozalaş
+ *   böş   → butun kenglikdagi katta tugma (kompyuterda faylni tortib taşlaş ham mumkin)
+ *   töla  → bitta qator: fayl turi, nomi, almaştiriş, olib taşlaş
  *
  * Bitta mexanizm, UI ning har bir qismi uçun aniq bitta joy. Brauzerning öziga
  * xos "Choose File / No file chosen" körinişi çiqib qolmaydi; tugma yonida
  * noqulay turadigan alohida placeholder qatori ham yöq.
  */
 export const FileInput = React.forwardRef<HTMLInputElement, Props>(
-  ({ className, onChange, onFileChange, ...props }, ref) => {
+  ({ className, onChange, onFileChange, hint, ...props }, ref) => {
     const t = useTranslations();
     const internalRef = React.useRef<HTMLInputElement | null>(null);
     const [fileName, setFileName] = React.useState<string | null>(null);
@@ -49,14 +54,13 @@ export const FileInput = React.forwardRef<HTMLInputElement, Props>(
       internalRef.current?.click();
     }
 
-    function clear(e?: React.MouseEvent) {
-      e?.stopPropagation();
+    function clear() {
       if (internalRef.current) internalRef.current.value = "";
       setFileName(null);
       onFileChange?.(null);
     }
 
-    function handleDrop(e: React.DragEvent<HTMLDivElement>) {
+    function handleDrop(e: React.DragEvent) {
       e.preventDefault();
       setDragging(false);
       const file = e.dataTransfer.files?.[0];
@@ -83,51 +87,31 @@ export const FileInput = React.forwardRef<HTMLInputElement, Props>(
         />
 
         {fileName ? (
-          <div className="flex items-center gap-3 rounded-[var(--radius-control)] bg-[var(--surface-2)] px-3 py-2.5">
-            <div className="size-10 rounded-[var(--radius-m)] bg-[color-mix(in_oklab,var(--tint)_14%,transparent)] grid place-items-center text-[var(--tint)] shrink-0">
-              <FileText className="size-5" />
-            </div>
-            <div className="flex-1 min-w-0">
-              <p className="text-sm font-semibold truncate text-[var(--ink)]" title={fileName}>{fileName}</p>
-              <button
-                type="button"
-                onClick={openPicker}
-                className="text-xs text-[var(--ink-2)] hover:text-[var(--tint)] font-medium transition-colors"
-              >
-                {t("common.replaceFile")}
-              </button>
-            </div>
-            <button
-              type="button"
-              onClick={clear}
-              aria-label={t("common.cancel")}
-              className="size-8 rounded-[var(--radius-m)] hover:bg-[color-mix(in_oklab,var(--danger)_14%,transparent)] hover:text-[var(--danger)] grid place-items-center text-[var(--ink-3)] shrink-0 transition-colors"
-            >
-              <X className="size-4" />
+          <div className="flex min-h-16 items-center gap-3 rounded-[var(--radius-control)] border border-[var(--line)] bg-[var(--surface-2)] py-2 pl-3 pr-1">
+            <FileKindIcon fileName={fileName} />
+            <button type="button" onClick={openPicker} className="min-w-0 flex-1 text-left">
+              <Line className="font-medium text-[var(--ink)]">{fileName}</Line>
+              <span className="t-small text-[var(--link)]">{t("common.replaceFile")}</span>
             </button>
+            <Button variant="ghost" size="40" icon={IconX} iconOnly aria-label={t("common.delete")} onClick={() => clear()} />
           </div>
         ) : (
-          <div
-            role="button"
-            tabIndex={0}
+          <button
+            type="button"
             onClick={openPicker}
-            onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openPicker(); } }}
             onDragOver={(e) => { e.preventDefault(); setDragging(true); }}
             onDragLeave={() => setDragging(false)}
             onDrop={handleDrop}
             className={cn(
-              "w-full rounded-[var(--radius-control)] border-2 border-dashed flex flex-col items-center justify-center gap-1.5 py-6 px-4 cursor-pointer select-none transition-colors",
-              dragging
-                ? "border-[var(--tint)] bg-[color-mix(in_oklab,var(--tint)_10%,transparent)]"
-                : "border-[var(--line-strong)] bg-[var(--surface-2)] hover:border-[var(--tint)] hover:bg-[color-mix(in_oklab,var(--tint)_8%,transparent)]"
+              "flex w-full flex-col items-center gap-1 rounded-[var(--radius-control)] border-2 border-dashed px-4 py-6 text-center transition-colors",
+              dragging ? "border-[var(--link)] bg-[var(--surface-2)]" : "border-[var(--line-strong)] [@media(hover:hover)]:hover:bg-[var(--surface-2)]",
             )}
           >
-            <div className="size-11 rounded-[var(--radius-control)] bg-[var(--surface)] grid place-items-center text-[var(--tint)] shadow-[var(--shadow-1)]">
-              <Upload className="size-5" />
-            </div>
-            <span className="text-sm font-bold text-[var(--ink)]">{t("common.chooseFile")}</span>
-            <span className="text-xs text-[var(--ink-2)]">{t("common.orDropHere")}</span>
-          </div>
+            <IconUpload aria-hidden className="size-8 text-[var(--accent-text)]" stroke={1.5} />
+            <span className="font-semibold text-[var(--ink)]">{t("common.chooseFile")}</span>
+            <span className="t-small text-[var(--ink-3)] [@media(hover:none)]:hidden">{t("common.orDropHere")}</span>
+            {hint && <span className="t-small text-[var(--ink-3)]">{hint}</span>}
+          </button>
         )}
       </div>
     );

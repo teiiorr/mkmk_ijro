@@ -1,18 +1,13 @@
 "use client";
 import { useTransition } from "react";
 import { useTranslations } from "next-intl";
-import { IconChevronLeft as ChevronLeft, IconChevronRight as ChevronRight } from "@tabler/icons-react";
-import { Link, useRouter } from "@/i18n/navigation";
-import { Button } from "@/components/ui/button";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { IconChevronLeft, IconChevronRight } from "@tabler/icons-react";
+import { useRouter } from "@/i18n/navigation";
+import { Button } from "@/components/ui-biib/Button";
+import { NativeSelect } from "@/components/ui-biib/NativeSelect";
 import { cn } from "@/lib/utils";
 
-const hrefFor = (week: string) => `/reports/weekly?week=${week}`;
-
-/**
- * Hafta tanlagich: ← / → strelkalar va oxirgi 12 ta tugagan haftaning roʻyxati
- * ("2026-W40 (28.09–04.10)"). Keyingi hafta hali tugamagan boʻlsa → tugmasi oʻchiq.
- */
+/** Hafta tanlaş: oldingi, keyingi va oxirgi 12 hafta röyxati. Tugamagan haftaga ötib bölmaydi. */
 export function WeekPicker({
   week,
   options,
@@ -21,47 +16,27 @@ export function WeekPicker({
 }: {
   week: string;
   options: { value: string; label: string }[];
-  prevWeek: string | null;
+  prevWeek: string;
   nextWeek: string | null;
 }) {
   const t = useTranslations("staffX.weeklyBrief");
   const router = useRouter();
   const [pending, start] = useTransition();
-
-  const go = (w: string) => {
-    if (w === week) return;
-    start(() => router.push(hrefFor(w)));
+  const go = (w: string | null) => {
+    if (w && w !== week) start(() => router.push(`/reports/weekly?week=${w}`));
   };
 
-  const arrow = (target: string | null, label: string, icon: React.ReactNode) =>
-    target ? (
-      <Button asChild variant="outline" size="icon" className="shrink-0">
-        <Link href={hrefFor(target)} aria-label={label} title={label}>
-          {icon}
-        </Link>
-      </Button>
-    ) : (
-      <Button variant="outline" size="icon" className="shrink-0" disabled aria-label={label} title={label}>
-        {icon}
-      </Button>
-    );
-
   return (
-    <div className={cn("flex w-full min-w-0 items-center gap-2 sm:w-auto", pending && "opacity-70")} aria-busy={pending}>
-      {arrow(prevWeek, t("prevWeek"), <ChevronLeft className="size-5" />)}
-      <Select value={week} onValueChange={go}>
-        <SelectTrigger className="min-w-0 flex-1 tabular-nums sm:w-[250px] sm:flex-none" aria-label={t("week")}>
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
+    <div className={cn("flex w-full min-w-0 items-center gap-2 transition-opacity sm:w-auto", pending && "opacity-60")} aria-busy={pending}>
+      <Button variant="glass" icon={IconChevronLeft} iconOnly aria-label={t("prevWeek")} onClick={() => go(prevWeek)} />
+      <div className="min-w-0 flex-1 sm:w-56 sm:flex-none">
+        <NativeSelect value={week} onChange={(e) => go(e.target.value)} aria-label={t("week")} className="tabular-nums">
           {options.map((o) => (
-            <SelectItem key={o.value} value={o.value} className="tabular-nums">
-              {o.label}
-            </SelectItem>
+            <option key={o.value} value={o.value}>{o.label}</option>
           ))}
-        </SelectContent>
-      </Select>
-      {arrow(nextWeek, t("nextWeek"), <ChevronRight className="size-5" />)}
+        </NativeSelect>
+      </div>
+      <Button variant="glass" icon={IconChevronRight} iconOnly aria-label={t("nextWeek")} disabled={!nextWeek} onClick={() => go(nextWeek)} />
     </div>
   );
 }

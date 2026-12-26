@@ -1,359 +1,176 @@
 import { redirect } from "next/navigation";
-import Link from "next/link";
-import { getTranslations, getLocale } from "next-intl/server";
-import { requireUser } from "@/lib/session";
-import { isOwner, OWNER_TITLE } from "@/lib/permissions/owner";
-import { isMaintenanceOn } from "@/lib/maintenance";
+import { getLocale, getTranslations } from "next-intl/server";
+import { IconCheck, IconHistory, IconServer, IconX } from "@tabler/icons-react";
+import { EmptyState } from "@/components/empty-state";
+import { AuditRows } from "@/components/owner/audit-rows";
 import { MaintenanceToggle } from "@/components/owner/maintenance-toggle";
-import { localizeName } from "@/lib/names";
-import { formatDateTime } from "@/lib/dates";
-import { getSystemStats, getRecentChanges, getSystemInfo, changeKind, listPasswordResetTargets } from "@/server/queries/owner";
-import { listAudit, listStudioActivity } from "@/server/queries/audit";
-import { listEmployees } from "@/server/queries/employees";
-import { listAllGrants, MANAGED_CAPABILITIES } from "@/lib/permissions/grants";
-import { PermissionsManager } from "@/components/owner/permissions-manager";
 import { PasswordReset } from "@/components/owner/password-reset";
-import { FishkaCounter } from "@/components/owner/fishka-counter";
-import { nextFishkaNumber } from "@/lib/tasks/fishka";
+import { PermissionsManager } from "@/components/owner/permissions-manager";
+import { Card } from "@/components/ui-biib/Card";
+import { Disclosure } from "@/components/ui-biib/Disclosure";
+import { FactList } from "@/components/ui-biib/FactList";
+import { Line } from "@/components/ui-biib/Line";
 import { PageHeader } from "@/components/ui-biib/PageHeader";
 import { Section } from "@/components/ui-biib/Section";
-import { Card } from "@/components/ui-biib/Card";
-import { Rows, Row } from "@/components/ui-biib/Rows";
-import { FactList } from "@/components/ui-biib/FactList";
-import { Status, type StatusTone } from "@/components/ui-biib/Status";
-import { Button } from "@/components/ui-biib/Button";
-import { IconDownload, IconCheck, IconX } from "@tabler/icons-react";
-import { UserAvatar } from "@/components/ui/user-avatar";
+import { Stats } from "@/components/ui-biib/Stats";
+import { formatDateTime } from "@/lib/dates";
+import { isMaintenanceOn } from "@/lib/maintenance";
+import { moneyText } from "@/lib/money-text";
+import { localizeName } from "@/lib/names";
+import { listAllGrants, MANAGED_CAPABILITIES } from "@/lib/permissions/grants";
+import { isOwner } from "@/lib/permissions/owner";
+import { requireUser } from "@/lib/session";
+import { auditSubjects, listAudit } from "@/server/queries/audit";
+import { listEmployees } from "@/server/queries/employees";
+import { getSystemInfo, getSystemStats, listPasswordResetTargets } from "@/server/queries/owner";
 
 export const dynamic = "force-dynamic";
 
-const money = (n: number) => `${n.toLocaleString("ru-RU")} UZS`;
-function fmtUptime(sec: number): string {
+function uptime(sec: number): string {
   const d = Math.floor(sec / 86400), h = Math.floor((sec % 86400) / 3600), m = Math.floor((sec % 3600) / 60);
   return [d ? `${d}d` : "", h ? `${h}h` : "", `${m}m`].filter(Boolean).join(" ");
 }
 
-const CHANGE_TONE: Record<"add" | "delete" | "update", StatusTone> = {
-  add: "success",
-  delete: "danger",
-  update: "warning",
-};
-
 export default async function OwnerPage() {
   const user = await requireUser();
   if (!isOwner(user.email)) redirect("/dashboard");
-  const t = await getTranslations();
-  const locale = await getLocale();
-  const maintenanceOn = await isMaintenanceOn();
-
-  const [stats, changes, logs, sys, emps, grants, studioActivity, accounts, fishkaNextXat, fishkaNextXdfu] = await Promise.all([
+  const [t, locale, maintenanceOn, stats, logs, sys, staff, grants, accounts] = await Promise.all([
+    getTranslations(),
+    getLocale(),
+    isMaintenanceOn(),
     getSystemStats(),
-    getRecentChanges(40),
-    listAudit({ scope: "all" }),
+    listAudit({}, 8),
     getSystemInfo(),
     listEmployees({ status: "active" }),
     listAllGrants(),
-    listStudioActivity(200),
     listPasswordResetTargets(),
-    nextFishkaNumber("xat"),
-    nextFishkaNumber("xdfu"),
   ]);
-
-  const permCapabilities = MANAGED_CAPABILITIES.map((key) => ({
-    key,
-    label: t(`owner.permissions.caps.${key.replace(/\./g, "_")}` as "owner.permissions.caps.projects_edit"),
-  }));
-  const permEmployees = emps.rows.map((e) => ({
-    id: e.id,
-    fullName: localizeName(e.fullName, locale),
-    avatarUrl: e.avatarUrl,
-    positionLabel: t(`positions.${e.position}` as "positions.direktor"),
-    departmentName: e.departmentName,
-  }));
-  // Egasining öz paroli Sozlamalarda almaştiriladi, şuning uçun röyxatda yöq.
-  const resetAccounts = accounts
-    .filter((a) => a.id !== user.id)
-    .map((a) => ({
-      id: a.id,
-      fullName: localizeName(a.fullName, locale),
-      email: a.email,
-      avatarUrl: a.avatarUrl,
-      positionLabel: t(`positions.${a.position}` as "positions.direktor"),
-    }));
-
-  // Tiles ȯrniga faktlar roʻyxati: quti yoʻq, chapga tekis (A4 — KPI plitkalarsiz).
-  const statFacts = [
-    { term: t("owner.stats.users"), value: `${stats.users.toLocaleString("ru-RU")} (${stats.activeUsers} ${t("owner.stats.activeSuffix")})` },
-    { term: t("owner.stats.projects"), value: `${stats.projects.toLocaleString("ru-RU")} (${stats.activeProjects} ${t("owner.stats.activeSuffix")})` },
-    { term: t("owner.stats.tasks"), value: stats.tasks.toLocaleString("ru-RU") },
-    { term: t("owner.stats.stages"), value: stats.stages.toLocaleString("ru-RU") },
-    { term: t("owner.stats.documents"), value: stats.documents.toLocaleString("ru-RU") },
-    { term: t("owner.stats.companies"), value: stats.companies.toLocaleString("ru-RU") },
-    { term: t("owner.stats.departments"), value: stats.departments.toLocaleString("ru-RU") },
-    { term: t("owner.stats.notifications"), value: stats.notifications.toLocaleString("ru-RU") },
-    { term: t("owner.stats.paid"), value: money(stats.paid) },
-    { term: t("owner.stats.pending"), value: money(stats.pending) },
-  ];
+  const subjects = await auditSubjects(logs);
+  const role = (position: string) => t(`positions.${position}` as "positions.direktor");
+  const count = (n: number) => n.toLocaleString("ru-RU");
+  const active = (n: number) => `${count(n)} ${t("owner.stats.activeSuffix")}`;
 
   return (
     <div>
-      <PageHeader
-        title={t("owner.title")}
-        subtitle={`${localizeName(user.fullName, locale)}, ${OWNER_TITLE}`}
-      />
+      <PageHeader title={t("owner.title")} subtitle={`${localizeName(user.fullName, locale)}, ${t("dashboard.ownerRole")}`} />
 
-      <div className="flex min-w-0 flex-col gap-8 lg:gap-12">
-        {/* 0. Texnik rejim tumbleri */}
-        <Section title={t("owner.maintenance.title")}>
-          <Card solid>
-            <MaintenanceToggle initialOn={maintenanceOn} />
-          </Card>
-        </Section>
+      <div className="flex min-w-0 flex-col gap-8">
+        <Stats
+          items={[
+            { label: t("owner.stats.users"), value: count(stats.users), note: active(stats.activeUsers) },
+            { label: t("owner.stats.projects"), value: count(stats.projects), note: active(stats.activeProjects) },
+            { label: t("owner.stats.companies"), value: count(stats.companies) },
+            { label: t("owner.stats.departments"), value: count(stats.departments) },
+            { label: t("owner.stats.stages"), value: count(stats.stages) },
+            { label: t("owner.stats.tasks"), value: count(stats.tasks) },
+            { label: t("owner.stats.documents"), value: count(stats.documents) },
+            { label: t("owner.stats.notifications"), value: count(stats.notifications) },
+            { label: t("owner.stats.paid"), value: moneyText(t, stats.paid), tone: "success" },
+            { label: t("owner.stats.pending"), value: moneyText(t, stats.pending) },
+          ]}
+        />
 
-        {/* 1. Holat — tizim koʻrsatkichlari */}
-        <Section title={t("owner.statsTitle")}>
-          <Card>
-            <FactList items={statFacts} />
-          </Card>
-        </Section>
+        <div className="grid grid-cols-1 gap-8 lg:grid-cols-2 lg:items-start">
+          <div className="flex min-w-0 flex-col gap-8">
+            <Section title={t("owner.permissions.title")}>
+              <Card>
+                <PermissionsManager
+                  people={staff.rows.map((e) => ({
+                    id: e.id,
+                    fullName: localizeName(e.fullName, locale),
+                    avatarUrl: e.avatarUrl,
+                    role: [e.positionTitle ?? role(e.position), e.departmentName].filter(Boolean).join(", "),
+                  }))}
+                  grants={grants}
+                  capabilities={MANAGED_CAPABILITIES.map((key) => ({
+                    key,
+                    label: t(`owner.permissions.caps.${key.replace(/\./g, "_")}` as "owner.permissions.caps.projects_edit"),
+                  }))}
+                />
+              </Card>
+            </Section>
+            <Section title={t("owner.passwordReset.title")}>
+              <Card>
+                {/* Egasining öz paroli Sozlamalarda almaştiriladi. */}
+                <PasswordReset
+                  accounts={accounts
+                    .filter((a) => a.id !== user.id)
+                    .map((a) => ({ id: a.id, fullName: localizeName(a.fullName, locale), email: a.email, avatarUrl: a.avatarUrl, role: role(a.position) }))}
+                />
+              </Card>
+            </Section>
+            <Section title={t("owner.maintenance.title")}>
+              <Card><MaintenanceToggle initialOn={maintenanceOn} /></Card>
+            </Section>
+          </div>
 
-        {/* 2. Ruxsatlar — har bir xodim uchun huquqlar */}
-        <Section title={t("owner.permissions.title")}>
-          <p className="mb-4 t-small text-[var(--ink-3)]">{t("owner.permissions.subtitle")}</p>
-          <Card solid>
-            <PermissionsManager employees={permEmployees} grants={grants} capabilities={permCapabilities} />
-          </Card>
-        </Section>
+          <Section title={t("owner.logs.title")} seeAllHref="/audit-log" seeAllLabel={t("common.all")}>
+            <Card>{logs.length === 0 ? <EmptyState compact icon={IconHistory} title={t("audit.empty")} /> : <AuditRows rows={logs} subjects={subjects} />}</Card>
+          </Section>
+        </div>
 
-        {/* Parolni tiklash: xodim parolini unutganda */}
-        <Section title={t("owner.passwordReset.title")}>
-          <p className="mb-4 t-small text-[var(--ink-3)]">{t("owner.passwordReset.subtitle")}</p>
-          <Card solid>
-            <PasswordReset accounts={resetAccounts} />
-          </Card>
-        </Section>
-
-        {/* Fishka: keyingi xatga beriladigan raqam */}
-        <Section title={t("owner.fishka.title")}>
-          <p className="mb-4 t-small text-[var(--ink-3)]">{t("owner.fishka.subtitle")}</p>
-          <Card solid className="flex flex-col gap-6">
-            <FishkaCounter series="xat" next={fishkaNextXat} />
-            <FishkaCounter series="xdfu" next={fishkaNextXdfu} />
-          </Card>
-        </Section>
-
-        {/* 3. Soʻnggi oʻzgarishlar */}
-        <Section title={t("owner.changes.title")}>
-          <Card bare className="px-5 sm:px-6">
-            {changes.length === 0 ? (
-              <p className="py-6 text-center t-small text-[var(--ink-3)]">{t("owner.changes.empty")}</p>
-            ) : (
-              <Rows>
-                {changes.map((c) => {
-                  const kind = changeKind(c.action);
-                  return (
-                    <Row key={c.id}>
-                      <Status tone={CHANGE_TONE[kind]} dot className="shrink-0">
-                        {t(`owner.changes.${kind}` as "owner.changes.add")}
-                      </Status>
-                      <div className="min-w-0 flex-1">
-                        <div className="flex min-w-0 items-center gap-1.5">
-                          {c.userName && <UserAvatar name={c.userName} avatarUrl={c.userAvatarUrl} size="xs" clickable={false} />}
-                          <span className="truncate text-[0.9375rem] font-medium text-[var(--ink)]">
-                            {c.userName ? localizeName(c.userName, locale) : t("common.emptyValue")}
-                          </span>
-                        </div>
-                        <p className="mt-0.5 truncate t-small text-[var(--ink-3)]">
-                          <code className="text-[var(--ink-3)]">{c.action}</code>
-                          {c.entityType ? `, ${c.entityType}` : ""}
-                          {"  "}
-                          <span className="tabular-nums">{formatDateTime(c.createdAt as Date, locale)}</span>
-                        </p>
-                      </div>
-                    </Row>
-                  );
-                })}
-              </Rows>
-            )}
-          </Card>
-        </Section>
-
-        {/* 4. Faoliyat jurnali — toʻliq roʻyxat /audit-log sahifasida */}
-        <Section
-          title={t("owner.logs.title")}
-          meta={logs.length > 0 ? <span className="tabular-nums">{logs.length}{stats.logs > logs.length ? ` / ${stats.logs}` : ""}</span> : undefined}
-          action={
-            <Button asChild variant="glass" size="40" icon={IconDownload}>
-              <Link href="/api/export/audit">Excel</Link>
-            </Button>
-          }
-          seeAllHref="/audit-log"
-          seeAllLabel={t("common.all")}
-        >
-          <Card bare className="px-5 sm:px-6">
-            {logs.length === 0 ? (
-              <p className="py-6 text-center t-small text-[var(--ink-3)]">{t("audit.empty")}</p>
-            ) : (
-              <Rows>
-                {logs.slice(0, 8).map((r) => (
-                  <Row key={r.id} className="items-start">
-                    <div className="min-w-0 flex-1">
-                      <div className="flex min-w-0 items-center gap-1.5">
-                        {r.userName && <UserAvatar name={r.userName} avatarUrl={r.userAvatarUrl} size="xs" clickable={false} />}
-                        <span className="truncate text-[0.9375rem] font-medium text-[var(--ink)]">
-                          {r.userName ? localizeName(r.userName, locale) : t("common.emptyValue")}
-                        </span>
-                      </div>
-                      <p className="mt-1 flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5 t-small text-[var(--ink-3)]">
-                        <code className="shrink-0 t-micro">{r.action}</code>
-                        <span className="max-w-full truncate">
-                          {r.entityType ?? t("common.emptyValue")}
-                          {r.entityId ? ` ${r.entityId.slice(0, 8)}` : ""}
-                          {r.ipAddress ? `  ${r.ipAddress}` : ""}
-                        </span>
-                      </p>
-                    </div>
-                    <span className="shrink-0 pt-1 tabular-nums t-micro text-[var(--ink-3)]">
-                      {formatDateTime(r.createdAt as Date, locale)}
-                    </span>
-                  </Row>
-                ))}
-              </Rows>
-            )}
-          </Card>
-        </Section>
-
-        {/* 5. Studiyalar faoliyati */}
-        <Section title={t("owner.studioActivity.title")} meta={studioActivity.length > 0 ? <span className="tabular-nums">{studioActivity.length}</span> : undefined}>
-          <p className="mb-4 t-small text-[var(--ink-3)]">{t("owner.studioActivity.subtitle")}</p>
-          <Card bare className="max-h-[560px] overflow-y-auto px-5 sm:px-6">
-            {studioActivity.length === 0 ? (
-              <p className="py-6 text-center t-small text-[var(--ink-3)]">{t("owner.studioActivity.empty")}</p>
-            ) : (
-              <Rows>
-                {studioActivity.map((r) => (
-                  <Row key={r.id}>
-                    <div className="min-w-0 flex-1">
-                      <div className="flex min-w-0 items-center gap-1.5">
-                        {r.userName && <UserAvatar name={r.userName} avatarUrl={r.userAvatarUrl} size="xs" clickable={false} />}
-                        <span className="truncate text-[0.9375rem] font-medium text-[var(--ink)]">{r.userName ?? t("common.emptyValue")}</span>
-                      </div>
-                      <p className="mt-0.5 truncate t-small text-[var(--ink-3)]">
-                        {studioActionLabel(t, r.action)}
-                        {"  "}
-                        <span className="tabular-nums">{formatDateTime(r.createdAt as Date, locale)}</span>
-                      </p>
-                    </div>
-                    <span className="shrink-0 t-micro text-[var(--ink-3)]">{r.ipAddress ?? t("common.emptyValue")}</span>
-                  </Row>
-                ))}
-              </Rows>
-            )}
-          </Card>
-        </Section>
-
-        {/* 6. Dev vositalar va tizim */}
-        <Section title={t("owner.system.title")}>
-          <div className="grid grid-cols-1 gap-5 lg:grid-cols-2 lg:items-start">
-            {/* Ish muhiti */}
-            <Card className="flex flex-col gap-4">
-              <h3 className="t-h3 text-[var(--ink)]">{t("owner.system.runtime")}</h3>
+        <Disclosure title={t("owner.system.title")} icon={IconServer}>
+          <div className="grid grid-cols-1 gap-8 lg:grid-cols-2">
+            <Block title={t("owner.system.runtime")}>
               <FactList
                 items={[
                   { term: t("owner.system.appVersion"), value: sys.runtime.appVersion },
                   { term: "Node", value: sys.runtime.node },
                   { term: "NODE_ENV", value: sys.runtime.nodeEnv },
-                  { term: t("owner.system.uptime"), value: fmtUptime(sys.runtime.uptimeSec) },
+                  { term: t("owner.system.uptime"), value: uptime(sys.runtime.uptimeSec) },
                   { term: t("owner.system.platform"), value: sys.runtime.platform },
                   { term: "CPU", value: String(sys.runtime.cpus) },
-                  { term: t("owner.system.memory"), value: `${sys.runtime.rssMb}MB / ${sys.runtime.totalMemMb}MB` },
+                  { term: t("owner.system.memory"), value: `${sys.runtime.rssMb} / ${sys.runtime.totalMemMb} MB` },
                   { term: "Load avg", value: sys.runtime.loadavg },
                 ]}
               />
-            </Card>
-
-            {/* Maʼlumotlar bazasi */}
-            <Card className="flex flex-col gap-4">
-              <h3 className="t-h3 text-[var(--ink)]">{t("owner.system.database")}</h3>
+            </Block>
+            <Block title={t("owner.system.database")}>
               <FactList
                 items={[
                   { term: t("owner.stats.dbSize"), value: stats.dbSize },
                   { term: t("owner.system.connections"), value: String(sys.connections) },
+                  ...sys.tables.map((table) => ({ term: table.name, value: table.size })),
                 ]}
               />
-              <div className="flex flex-col gap-1.5">
-                <p className="t-micro text-[var(--ink-3)]">{t("owner.system.topTables")}</p>
-                <ul className="flex flex-col gap-1 t-small">
-                  {sys.tables.map((tbl) => (
-                    <li key={tbl.name} className="flex items-center justify-between gap-2">
-                      <code className="truncate text-[var(--ink-2)]">{tbl.name}</code>
-                      <span className="shrink-0 tabular-nums text-[var(--ink)]">{tbl.size}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            </Card>
-
-            {/* Zaxira nusxa */}
-            <Card className="flex flex-col gap-4">
-              <h3 className="t-h3 text-[var(--ink)]">{t("owner.system.backup")}</h3>
-              {sys.backup.ok ? (
-                sys.backup.latest ? (
-                  <FactList
-                    items={[
-                      { term: t("owner.system.backupLatest"), value: formatDateTime(sys.backup.latest.mtime, locale) },
-                      { term: t("owner.system.backupSize"), value: `${sys.backup.latest.sizeMb} MB` },
-                      { term: t("owner.system.backupCount"), value: String(sys.backup.count) },
-                      { term: t("owner.system.backupTotal"), value: `${sys.backup.totalMb} MB` },
-                    ]}
-                  />
-                ) : (
-                  <p className="t-small text-[var(--ink-3)]">{t("owner.system.backupNone")}</p>
-                )
+            </Block>
+            <Block title={t("owner.system.backup")}>
+              {sys.backup.ok && sys.backup.latest ? (
+                <FactList
+                  items={[
+                    { term: t("owner.system.backupLatest"), value: formatDateTime(sys.backup.latest.mtime, locale) },
+                    { term: t("owner.system.backupSize"), value: `${sys.backup.latest.sizeMb} MB` },
+                    { term: t("owner.system.backupCount"), value: String(sys.backup.count) },
+                    { term: t("owner.system.backupTotal"), value: `${sys.backup.totalMb} MB` },
+                  ]}
+                />
               ) : (
-                <p className="t-small text-[var(--ink-3)]">{t("owner.system.backupUnavailable")}</p>
+                <p className="text-[var(--ink-3)]">{t(sys.backup.ok ? "owner.system.backupNone" : "owner.system.backupUnavailable")}</p>
               )}
-            </Card>
-
-            {/* Muhit */}
-            <Card className="flex flex-col gap-4">
-              <h3 className="t-h3 text-[var(--ink)]">{t("owner.system.env")}</h3>
-              {sys.env.safe.length > 0 && (
-                <FactList items={sys.env.safe.map((e) => ({ term: e.k, value: e.v }))} />
-              )}
-              <div className="flex flex-col gap-1.5">
-                <p className="t-micro text-[var(--ink-3)]">{t("owner.system.secrets")}</p>
-                <ul className="flex flex-col gap-1 t-small">
-                  {sys.env.secret.map((e) => (
-                    <li key={e.k} className="flex items-center gap-2">
-                      {e.set ? (
-                        <IconCheck className="size-4 shrink-0 text-[var(--success)]" aria-hidden />
-                      ) : (
-                        <IconX className="size-4 shrink-0 text-[var(--danger)]" aria-hidden />
-                      )}
-                      <code className="truncate text-[var(--ink-2)]">{e.k}</code>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            </Card>
+            </Block>
+            <Block title={t("owner.system.env")}>
+              {sys.env.safe.length > 0 && <FactList items={sys.env.safe.map((e) => ({ term: e.k, value: e.v }))} />}
+              <ul className="mt-4 flex flex-col gap-2" aria-label={t("owner.system.secrets")}>
+                {sys.env.secret.map((e) => (
+                  <li key={e.k} className="flex items-center gap-2">
+                    {e.set ? <IconCheck className="size-5 shrink-0 text-[var(--success)]" aria-hidden /> : <IconX className="size-5 shrink-0 text-[var(--danger)]" aria-hidden />}
+                    <Line className="t-small text-[var(--ink-2)]">{e.k}</Line>
+                  </li>
+                ))}
+              </ul>
+            </Block>
           </div>
-        </Section>
+        </Disclosure>
       </div>
     </div>
   );
 }
 
-// Studiya harakatlarining ȯqiladigan nomlari. Nomaʼlum harakatlar xom kod bȯyicha kȯrsatiladi.
-const STUDIO_ACTION_KEYS: Record<string, string> = {
-  "auth.login_success": "owner.studioActivity.actions.login",
-  "deliverable.submitted": "owner.studioActivity.actions.deliverableSubmitted",
-  "task.response_submitted": "owner.studioActivity.actions.taskResponse",
-  "stage.document_added": "owner.studioActivity.actions.docAdded",
-  "stage.document_removed": "owner.studioActivity.actions.docRemoved",
-  "contractor.nda_accepted": "owner.studioActivity.actions.ndaAccepted",
-};
-function studioActionLabel(t: Awaited<ReturnType<typeof getTranslations>>, action: string): string {
-  const key = STUDIO_ACTION_KEYS[action];
-  return key ? t(key as "owner.studioActivity.actions.login") : action;
+function Block({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <section className="min-w-0">
+      <h3 className="t-h3 mb-3 text-[var(--ink)]">{title}</h3>
+      {children}
+    </section>
+  );
 }

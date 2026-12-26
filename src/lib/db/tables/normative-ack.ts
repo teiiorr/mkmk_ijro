@@ -1,10 +1,10 @@
 import { pgTable, uuid, varchar, text, date, timestamp, jsonb, index, primaryKey } from "drizzle-orm/pg-core";
-// Relative imports on purpose: this file is loaded by the standalone worker
-// (scripts/jobs/normative-ack-reminders.ts), which must not depend on the "@/" alias.
 import { normativeDocuments, users } from "../schema";
 // Type-only (erased at runtime) — audience.ts itself is server-only.
 import type { Audience } from "../../audience";
-import type { DocStatus, DocType } from "../../../components/staff/normative-ack/logic";
+
+type DocType = "buyruq" | "nizom" | "yoriqnoma" | "qaror" | "farmoyish" | "qonun" | "boshqa";
+type DocStatus = "active" | "repealed";
 
 /**
  * Meʼyoriy hujjatlar reyestri va tanishtirish varaqasi (staff: normative-ack).

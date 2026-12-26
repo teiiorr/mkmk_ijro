@@ -1,14 +1,12 @@
 "use client";
 import { useState, useCallback, useRef, useEffect } from "react";
-import * as Dialog from "@radix-ui/react-dialog";
-import { useTranslations } from "next-intl";
-import { IconX } from "@tabler/icons-react";
+import { ImageLightbox } from "@/components/ui/image-lightbox";
 import { cn } from "@/lib/utils";
 
 type Size = "xs" | "sm" | "md" | "lg";
 
 const SIZE_MAP: Record<Size, { container: string; text: string }> = {
-  xs: { container: "size-8", text: "text-[11px]" },
+  xs: { container: "size-8", text: "text-xs" },
   sm: { container: "size-10", text: "text-sm" },
   md: { container: "size-12", text: "text-base" },
   lg: { container: "size-16", text: "text-xl" },
@@ -41,7 +39,6 @@ interface UserAvatarProps {
 }
 
 export function UserAvatar({ name, avatarUrl, size = "md", className, clickable = true, department, position }: UserAvatarProps) {
-  const t = useTranslations("common");
   const [lightbox, setLightbox] = useState(false);
   const [imgError, setImgError] = useState(false);
   const [imgLoaded, setImgLoaded] = useState(false);
@@ -74,8 +71,8 @@ export function UserAvatar({ name, avatarUrl, size = "md", className, clickable 
         onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); handleClick(); } }}
         className={cn(
           "rounded-full shrink-0 flex items-center justify-center font-semibold overflow-hidden relative",
-          hasPhoto ? "" : "bg-[color-mix(in_oklab,var(--tint)_14%,transparent)] text-[var(--tint)]",
-          clickable && hasPhoto && "cursor-pointer transition-[box-shadow] duration-[var(--dur-ui)] ease-[var(--ease-ui)] [@media(hover:hover)]:hover:ring-2 [@media(hover:hover)]:hover:ring-[var(--tint)]",
+          hasPhoto ? "" : "border border-[var(--line)] bg-[var(--surface-2)] text-[var(--accent-text)]",
+          clickable && hasPhoto && "cursor-pointer transition-[box-shadow] duration-[var(--dur-ui)] ease-[var(--ease-ui)] [@media(hover:hover)]:hover:ring-2 [@media(hover:hover)]:hover:ring-[var(--glass-lit)]",
           container,
           text,
           className,
@@ -102,38 +99,9 @@ export function UserAvatar({ name, avatarUrl, size = "md", className, clickable 
         )}
       </div>
 
-      <Dialog.Root open={lightbox} onOpenChange={setLightbox}>
-        <Dialog.Portal>
-          <Dialog.Overlay className="fixed inset-0 z-[200] bg-black/80 backdrop-blur-sm data-[state=open]:animate-in data-[state=open]:fade-in data-[state=open]:duration-200" />
-          <Dialog.Content
-            aria-describedby={undefined}
-            className="fixed inset-0 z-[200] flex flex-col items-center justify-center p-4 focus:outline-none"
-            onClick={() => setLightbox(false)}
-          >
-            <Dialog.Close
-              className="absolute top-4 right-4 grid size-11 place-items-center rounded-full text-white/80 transition-colors hover:bg-white/10 hover:text-white"
-              aria-label={t("close")}
-            >
-              <IconX className="size-7" />
-            </Dialog.Close>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={avatarUrl ?? ""}
-              alt={name}
-              className="max-w-[85vw] max-h-[70vh] rounded-[var(--radius-media)] object-contain shadow-2xl data-[state=open]:animate-in data-[state=open]:zoom-in-95 data-[state=open]:duration-200"
-              onClick={(e) => e.stopPropagation()}
-            />
-            <div className="mt-4 text-center text-white">
-              <Dialog.Title className="text-lg font-bold">{name}</Dialog.Title>
-              {(department || position) && (
-                <Dialog.Description className="text-sm text-white/70 mt-1">
-                  {[position, department].filter(Boolean).join(", ")}
-                </Dialog.Description>
-              )}
-            </div>
-          </Dialog.Content>
-        </Dialog.Portal>
-      </Dialog.Root>
+      {lightbox && avatarUrl && (
+        <ImageLightbox images={[{ url: avatarUrl, name, caption: [position, department].filter(Boolean).join(", ") }]} onClose={() => setLightbox(false)} />
+      )}
     </>
   );
 }

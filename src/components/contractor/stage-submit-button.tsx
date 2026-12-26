@@ -1,48 +1,31 @@
 "use client";
 import { useTransition } from "react";
-import { useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
 import { toast } from "sonner";
-import { IconSend as Send, IconRefresh as Refresh, IconClockHour4 as Clock } from "@tabler/icons-react";
-import { Button } from "@/components/ui/button";
+import { IconSend } from "@tabler/icons-react";
+import { useConfirm } from "@/components/ui/confirm-dialog";
+import { Button } from "@/components/ui-biib/Button";
 import { submitStageWork } from "@/server/actions/stages";
 
-/**
- * Studiyaning "bu bosqiçni tashkilotga topşiriş" böyiça ataylab bosiladigan amali —
- * fayl qöşişdan alohida. Topşirilgaç, öçirilgan "körikda" tasdiğiga aylanadi,
- * özgartiriş söralgandan keyin esa "qayta topşiriş"ga aylanadi.
- */
-export function StageSubmitButton({
-  stageId,
-  reviewStatus,
-  fullWidth = false,
-  size = "lg",
-}: {
-  stageId: string;
-  reviewStatus: string;
-  fullWidth?: boolean;
-  size?: "default" | "lg";
-}) {
+/** Studiya bosqiç işini topşiradi. Topşirilgandan keyin tugma yöqoladi, holat sarlavhada körinadi. */
+export function StageSubmitButton({ stageId, reviewStatus }: { stageId: string; reviewStatus: string }) {
   const t = useTranslations();
   const router = useRouter();
+  const confirm = useConfirm();
   const [pending, start] = useTransition();
+  if (reviewStatus === "submitted") return null;
+  const label = t(reviewStatus === "changes_requested" ? "review.resubmit" : "review.submit");
 
-  if (reviewStatus === "submitted") {
-    return (
-      <div className={`inline-flex items-center justify-center gap-2 rounded-2xl border border-[var(--border-strong)] px-5 py-3 text-sm font-semibold text-[var(--muted)] ${fullWidth ? "w-full" : ""}`}>
-        <Clock className="size-4 shrink-0" />
-        {t("review.submittedWait")}
-      </div>
-    );
-  }
-
-  const isResubmit = reviewStatus === "changes_requested";
-
-  function onClick() {
+  async function submit() {
+    if (!(await confirm({ title: t("review.submitConfirm"), confirmLabel: label }))) return;
     start(async () => {
       try {
         const r = await submitStageWork(stageId);
-        if (!r.ok) { toast.error(t(`common.actionErrors.${r.error}` as "common.actionErrors.not_found")); return; }
+        if (!r.ok) {
+          toast.error(t(`common.actionErrors.${r.error}` as "common.actionErrors.not_found"));
+          return;
+        }
         toast.success(t("review.submitSuccess"));
         router.refresh();
       } catch {
@@ -52,9 +35,8 @@ export function StageSubmitButton({
   }
 
   return (
-    <Button onClick={onClick} disabled={pending} size={size} className={fullWidth ? "w-full" : undefined}>
-      {isResubmit ? <Refresh className="size-4" /> : <Send className="size-4" />}
-      {isResubmit ? t("review.resubmit") : t("review.submit")}
+    <Button icon={IconSend} loading={pending} onClick={() => void submit()}>
+      {label}
     </Button>
   );
 }

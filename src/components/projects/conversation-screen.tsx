@@ -1,67 +1,42 @@
 "use client";
-import { useState, useEffect, useRef } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import {
-  IconArrowRight as ArrowRight, IconChevronDown as Chevron, IconUsers as Users,
-  IconHash as Hash, IconMessages as Messages,
-} from "@tabler/icons-react";
+import { IconArrowRight, IconMovie } from "@tabler/icons-react";
+import { ProjectChat, type ChatMessage } from "@/components/projects/project-chat";
 import { BackButton } from "@/components/ui/back-button";
-import { UserAvatar } from "@/components/ui/user-avatar";
 import { SmoothImage } from "@/components/ui/smooth-image";
-import { Status } from "@/components/ui-biib/Status";
-import { ProjectChat } from "@/components/projects/project-chat";
+import { Button } from "@/components/ui-biib/Button";
+import { Chips } from "@/components/ui-biib/Chips";
+import { Line } from "@/components/ui-biib/Line";
 import { markProjectRead } from "@/server/actions/projects";
-import { cn } from "@/lib/utils";
 
-type Msg = {
-  id: string;
-  content: string;
-  createdAt: Date | string;
-  userId: string;
-  userName: string;
-  userAvatarUrl?: string | null;
-  attachments?: unknown;
-  editedAt?: Date | string | null;
-  replyToId?: string | null;
-  replyToContent?: string | null;
-  replyToUserName?: string | null;
-  readByCuratorAt?: Date | string | null;
-  readByContractorAt?: Date | string | null;
-};
-export type Member = { id: string; name: string; role: string; avatarUrl: string | null };
+const noSubscription = () => () => {};
+
 /** Bir suhbat kanali: umumiy (stageId=null) yoki bitta bosqiç. */
-export type Channel = { stageId: string | null; label: string; messages: Msg[] };
+export type Channel = { stageId: string | null; label: string; messages: ChatMessage[] };
 
 /**
- * Töliq ekranli GURUH suhbati. Har bir loyiha bosqiçi alohida kanal (chat), pastda
- * "Umumiy masalalar" kanali bilan birga; ustdagi tanlagichdan kanal almaştiriladi.
- * Butun ekranni qoplaydi — document.body'ga portal qilinadi, şu bois sahifa
- * animatsiyasi (transform/filter) fixed joylaşuvni buzmaydi.
+ * Töliq ekranli suhbat: tepada orqaga, loyiha nomi va iştirokçilar, ostida bosqiç tanlovi.
+ * document.body ga çiqariladi: sahifa animatsiyasi fixed joylaşuvni buzmasin.
  */
 export function ConversationScreen({
   title,
   avatarUrl,
   backHref,
-  members = [],
+  members,
   openHref,
-  openLabel,
   projectId,
   channels,
-  currentUserId,
-  currentUserName,
-  maxBytes,
-  readOnly = false,
-  canModerate = false,
-  viewerIsContractor = false,
+  ...chat
 }: {
   title: string;
   avatarUrl?: string | null;
   backHref: string;
-  members?: Member[];
+  /** Iştirokçilarning ismlari. */
+  members: string[];
   openHref?: string;
-  openLabel?: string;
   projectId: string;
   channels: Channel[];
   currentUserId: string;
@@ -72,131 +47,67 @@ export function ConversationScreen({
   viewerIsContractor?: boolean;
 }) {
   const t = useTranslations();
-  const [mounted, setMounted] = useState(false);
-  const [membersOpen, setMembersOpen] = useState(false);
-  const [selKey, setSelKey] = useState<string>("general");
-  const activeChipRef = useRef<HTMLButtonElement>(null);
+  const mounted = useSyncExternalStore(noSubscription, () => true, () => false);
+  const [selected, setSelected] = useState("general");
+  const rootRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => setMounted(true), []);
-  useEffect(() => { markProjectRead(projectId).catch(() => {}); }, [projectId]);
-  // Tanlangan kanal chipini ko'rinadigan joyga suramiz (uzun bosqichlar ro'yxatida).
   useEffect(() => {
-    activeChipRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "center" });
-  }, [selKey, mounted]);
+    markProjectRead(projectId).catch(() => {});
+  }, [projectId]);
 
-  const list = channels.length ? channels : [{ stageId: null, label: t("conversation.general"), messages: [] as Msg[] }];
+  // iPhone klaviaturasi fixed oynani kiçraytirmaydi: balandlik ekranning körinib turgan qismiga moslanadi.
+  useEffect(() => {
+    const view = window.visualViewport;
+    const root = rootRef.current;
+    if (!view || !root) return;
+    const fit = () => {
+      if (view.scale > 1.01) return;
+      root.style.height = `${view.height}px`;
+      root.style.top = `${view.offsetTop}px`;
+    };
+    fit();
+    view.addEventListener("resize", fit);
+    view.addEventListener("scroll", fit);
+    return () => {
+      view.removeEventListener("resize", fit);
+      view.removeEventListener("scroll", fit);
+    };
+  }, [mounted]);
+
+  if (!mounted) return null;
   const keyOf = (c: Channel) => c.stageId ?? "general";
-  const selected = list.find((c) => keyOf(c) === selKey) ?? list[0];
+  const channel = channels.find((c) => keyOf(c) === selected) ?? channels[0];
 
-  const content = (
-    <div className="fixed inset-0 z-[100] flex flex-col bg-[var(--bg)]">
-      <header className="glass-bar relative z-10 shrink-0 pt-[max(0.5rem,env(safe-area-inset-top))]">
-        <div className="flex items-center gap-2 px-2 pb-1 sm:px-3">
-          <BackButton fallbackHref={backHref} className="shrink-0" />
-          <button
-            type="button"
-            onClick={() => setMembersOpen((v) => !v)}
-            className="flex min-w-0 flex-1 items-center gap-2.5 rounded-[var(--radius-control)] py-1 pl-1 pr-2 text-left transition-colors active:bg-[var(--surface-2)]"
-          >
-            <div className="relative size-9 shrink-0 overflow-hidden rounded-full bg-[var(--surface-2)]">
-              {avatarUrl ? (
-                <SmoothImage src={avatarUrl} alt={title} className="size-full object-cover object-[center_25%]" />
-              ) : (
-                <div className="grid size-full place-items-center"><Users className="size-5 text-[var(--ink-3)]" /></div>
-              )}
-            </div>
-            <div className="min-w-0 flex-1">
-              <h1 className="truncate font-[family-name:var(--font-ui)] text-base font-bold leading-tight tracking-tight text-[var(--ink)] sm:text-[1.0625rem]">{title}</h1>
-              <p className="flex items-center gap-1 truncate text-sm text-[var(--ink-3)]">
-                {members.length > 0 ? members.map((m) => m.name).join(", ") : `${members.length} ${t("conversation.participants")}`}
-                <Chevron className={`size-3 shrink-0 transition-transform ${membersOpen ? "rotate-180" : ""}`} />
-              </p>
-            </div>
-          </button>
-          {readOnly && <Status tone="neutral" className="shrink-0">{t("conversation.readOnly")}</Status>}
+  return createPortal(
+    <div ref={rootRef} className="fixed inset-x-0 top-0 z-header flex h-dvh flex-col bg-[var(--bg)]">
+      <header className="shrink-0 border-b border-[var(--line)] bg-[var(--surface)] px-2 pt-[env(safe-area-inset-top)] [--page-pad:8px] sm:px-4 sm:[--page-pad:16px]">
+        <div className="flex h-16 items-center gap-2">
+          <BackButton fallbackHref={backHref} />
+          <span className="grid size-11 shrink-0 place-items-center overflow-hidden rounded-[var(--radius-control)] bg-[var(--surface-2)] text-[var(--accent-text)]">
+            {avatarUrl ? <SmoothImage src={avatarUrl} alt="" className="size-full object-cover object-[center_25%]" /> : <IconMovie aria-hidden className="size-6" stroke={1.75} />}
+          </span>
+          <div className="min-w-0 flex-1">
+            <Line still as="h1" className="t-h4 text-[var(--ink)]">{title}</Line>
+            {members.length > 0 && <Line className="t-small text-[var(--ink-2)]">{members.join(", ")}</Line>}
+          </div>
           {openHref && (
-            <Link href={openHref} className="inline-flex shrink-0 items-center gap-1 rounded-[var(--radius-control)] border border-[var(--line)] px-2.5 py-1.5 text-sm font-semibold text-[var(--ink-2)] transition-colors hover:border-[var(--line-strong)] hover:text-[var(--ink)]">
-              {openLabel ?? t("contractor.openStage")}
-              <ArrowRight className="size-3.5" />
-            </Link>
+            <Button asChild variant="glass" icon={IconArrowRight} iconPosition="end" className="btn-compact">
+              <Link href={openHref} aria-label={t("contractor.chats.openProject")}>
+                <span className="btn-text">{t("contractor.chats.openProject")}</span>
+              </Link>
+            </Button>
           )}
         </div>
-
-        {/* Kanal tanlagich — radius-control (12) tablar qatori, kapsula emas (bosqichlar + Umumiy). */}
-        <div className="border-t border-[var(--line)] px-2 pb-2.5 pt-2 sm:px-3">
-          <p className="mb-2 flex items-center gap-1.5 px-1 text-[0.6875rem] font-bold uppercase tracking-wide text-[var(--ink-3)]">
-            <Hash className="size-3.5" /> {t("conversation.channels")}, {list.length}
-          </p>
-          <div className="-mx-2 flex snap-x gap-1.5 overflow-x-auto px-2 pb-0.5 [scrollbar-width:none] sm:-mx-3 sm:px-3 [&::-webkit-scrollbar]:hidden">
-            {list.map((c) => {
-              const k = keyOf(c);
-              const active = k === keyOf(selected);
-              return (
-                <button
-                  key={k}
-                  ref={active ? activeChipRef : undefined}
-                  type="button"
-                  onClick={() => setSelKey(k)}
-                  aria-pressed={active}
-                  className={cn(
-                    "flex shrink-0 snap-start items-center gap-2 rounded-[var(--radius-control)] px-3.5 py-2 text-sm font-semibold transition-all active:scale-[0.98]",
-                    active
-                      ? "bg-[var(--tint)] text-[var(--on-tint)] shadow-[var(--shadow-1)]"
-                      : "bg-[var(--surface-2)] text-[var(--ink-2)] [@media(hover:hover)]:hover:bg-[var(--surface-3)] [@media(hover:hover)]:hover:text-[var(--ink)]"
-                  )}
-                >
-                  {c.stageId ? <Hash className="size-4 shrink-0" /> : <Messages className="size-4 shrink-0" />}
-                  <span className="max-w-[200px] truncate sm:max-w-[260px]">{c.label}</span>
-                  {c.messages.length > 0 && (
-                    <span className={cn("rounded-[var(--radius-s)] px-1.5 py-0.5 text-[0.6875rem] leading-none tabular-nums", active ? "bg-[var(--on-tint)]/20 text-[var(--on-tint)]" : "bg-[var(--surface)] text-[var(--ink-3)]")}>
-                      {c.messages.length}
-                    </span>
-                  )}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        {/* Aʼzolar paneli */}
-        {membersOpen && (
-          <div className="absolute inset-x-0 top-full z-20 max-h-[60dvh] overflow-y-auto border-b border-[var(--line)] glass-strong px-3 py-3 shadow-[var(--shadow-2)] sm:px-4">
-            <p className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-[var(--ink-3)]"><Users className="size-3.5" />{t("conversation.members")}, {members.length}</p>
-            <div className="space-y-1">
-              {members.map((m) => (
-                <div key={m.id} className="flex items-center gap-2.5 rounded-[var(--radius-control)] px-1.5 py-1.5">
-                  <UserAvatar name={m.name} avatarUrl={m.avatarUrl} size="sm" clickable={false} />
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-semibold text-[var(--ink)]">{m.name}</p>
-                    <p className="truncate text-xs text-[var(--ink-3)]">{m.role}</p>
-                  </div>
-                </div>
-              ))}
-            </div>
+        {channels.length > 1 && (
+          <div className="pb-2.5">
+            <Chips label={t("conversation.channels")} value={keyOf(channel)} onChange={setSelected} items={channels.map((c) => ({ value: keyOf(c), label: c.label, count: c.messages.length }))} />
           </div>
         )}
       </header>
-
-      {membersOpen && <div className="absolute inset-0 z-0" onClick={() => setMembersOpen(false)} aria-hidden />}
-
       <div className="min-h-0 flex-1">
-        <ProjectChat
-          key={keyOf(selected)}
-          fill
-          readOnly={readOnly}
-          canModerate={canModerate}
-          viewerIsContractor={viewerIsContractor}
-          projectId={projectId}
-          stageId={selected.stageId}
-          messages={selected.messages.map((m) => ({ ...m, createdAt: m.createdAt as Date }))}
-          currentUserId={currentUserId}
-          currentUserName={currentUserName}
-          maxBytes={maxBytes}
-        />
+        <ProjectChat key={keyOf(channel)} fill projectId={projectId} stageId={channel.stageId} messages={channel.messages} {...chat} />
       </div>
-    </div>
+    </div>,
+    document.body,
   );
-
-  if (!mounted) return null;
-  return createPortal(content, document.body);
 }

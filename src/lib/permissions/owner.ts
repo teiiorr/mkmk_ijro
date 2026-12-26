@@ -15,9 +15,6 @@ export function parseEmailList(raw: string | undefined): string[] {
  */
 export const OWNER_EMAILS: readonly string[] = parseEmailList(process.env.OWNER_EMAILS);
 
-/** Boşqaruv panelidagi salomlaşuvda egasining ismidan keyin körsatiladigan sharafli unvon. */
-export const OWNER_TITLE = "The Godfather";
-
 export function isOwner(email: string | null | undefined): boolean {
   return !!email && OWNER_EMAILS.includes(email.trim().toLowerCase());
 }

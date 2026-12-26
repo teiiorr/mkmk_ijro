@@ -3,104 +3,90 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogFooter,
-  DialogClose,
-} from "@/components/ui/dialog";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import {
-  IconPlus as Plus,
-  IconLoader2 as Loader,
-  IconPencil as Pencil,
-  IconTrash as Trash,
-} from "@tabler/icons-react";
-import {
-  createStudioWithLogin,
-  renameContractor,
-  deleteContractor,
-} from "@/server/actions/projects";
+import { IconPencil, IconPlus, IconTrash } from "@tabler/icons-react";
+import { useConfirm } from "@/components/ui/confirm-dialog";
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Button } from "@/components/ui-biib/Button";
+import { Field } from "@/components/ui-biib/Field";
+import { Input } from "@/components/ui-biib/Input";
+import { createStudioWithLogin, deleteContractor, renameContractor } from "@/server/actions/projects";
 
-export function CreateStudioButton() {
-  const t = useTranslations("contractors");
+type Result = { ok: true } | { ok: false; error: string };
+
+/** Amalni bajaradi, natijasini xabar bilan aytadi. Muvaffaqiyatli bölsa `after`. */
+function useAction() {
   const tr = useTranslations();
   const router = useRouter();
-  const [open, setOpen] = useState(false);
   const [pending, start] = useTransition();
-  const [form, setForm] = useState({
-    name: "",
-    contactPerson: "",
-    contactEmail: "",
-    password: "",
-    contactPhone: "",
-  });
-
-  function reset() {
-    setForm({ name: "", contactPerson: "", contactEmail: "", password: "", contactPhone: "" });
-  }
-
-  function submit() {
+  const run = (action: () => Promise<Result>, success: string, after?: () => void) =>
     start(async () => {
       try {
-        const r = await createStudioWithLogin(form);
-        if (!r.ok) { toast.error(tr(`common.actionErrors.${r.error}` as "common.actionErrors.not_found")); return; }
-        toast.success(t("studioCreated"));
-        setOpen(false);
-        reset();
+        const r = await action();
+        if (!r.ok) {
+          toast.error(tr(`common.actionErrors.${r.error}` as "common.actionErrors.not_found"));
+          return;
+        }
+        toast.success(success);
+        after?.();
         router.refresh();
       } catch {
         toast.error(tr("common.error"));
       }
     });
-  }
+  return { pending, run };
+}
 
-  const valid = form.name.length >= 2 && form.contactPerson.length >= 2 && form.contactEmail.includes("@") && form.password.length >= 6;
+const EMPTY = { name: "", contactPerson: "", contactEmail: "", password: "", contactPhone: "" };
+
+export function CreateStudioButton() {
+  const t = useTranslations("contractors");
+  const { pending, run } = useAction();
+  const [open, setOpen] = useState(false);
+  const [form, setForm] = useState(EMPTY);
+  const set = (key: keyof typeof EMPTY) => (e: React.ChangeEvent<HTMLInputElement>) => setForm((f) => ({ ...f, [key]: e.target.value }));
+  const change = (next: boolean) => {
+    setOpen(next);
+    if (!next) setForm(EMPTY);
+  };
+  const valid = form.name.trim().length >= 2 && form.contactPerson.trim().length >= 2 && form.contactEmail.includes("@") && form.password.length >= 6;
 
   return (
     <>
-      <Button onClick={() => setOpen(true)} className="gap-1.5">
-        <Plus className="size-4" />
-        {t("createStudio")}
+      <Button icon={IconPlus} onClick={() => setOpen(true)}>
+        {t("addShort")}
       </Button>
-      <Dialog open={open} onOpenChange={(v) => { setOpen(v); if (!v) reset(); }}>
-        <DialogContent className="max-w-md">
+      <Dialog open={open} onOpenChange={change}>
+        <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle>{t("createStudio")}</DialogTitle>
           </DialogHeader>
-          <div className="space-y-3">
-            <div>
-              <label className="t-label text-[var(--ink)] mb-1 block">{t("fields.name")}</label>
-              <Input value={form.name} onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))} placeholder="Studio nomi" />
-            </div>
-            <div>
-              <label className="t-label text-[var(--ink)] mb-1 block">{t("fields.contactPerson")}</label>
-              <Input value={form.contactPerson} onChange={(e) => setForm((f) => ({ ...f, contactPerson: e.target.value }))} placeholder="Ism Familiya" />
-            </div>
-            <div>
-              <label className="t-label text-[var(--ink)] mb-1 block">{t("fields.email")}</label>
-              <Input type="email" value={form.contactEmail} onChange={(e) => setForm((f) => ({ ...f, contactEmail: e.target.value }))} placeholder="email@example.com" />
-            </div>
-            <div>
-              <label className="t-label text-[var(--ink)] mb-1 block">{t("fields.password")}</label>
-              <Input type="text" value={form.password} onChange={(e) => setForm((f) => ({ ...f, password: e.target.value }))} placeholder="Parol (kamida 6 belgi)" />
-            </div>
-            <div>
-              <label className="t-label text-[var(--ink)] mb-1 block">{t("fields.phone")}</label>
-              <Input value={form.contactPhone} onChange={(e) => setForm((f) => ({ ...f, contactPhone: e.target.value }))} placeholder="+998..." />
-            </div>
-          </div>
-          <DialogFooter>
-            <DialogClose asChild>
-              <Button variant="outline">{t("cancel")}</Button>
-            </DialogClose>
-            <Button onClick={submit} disabled={pending || !valid}>
-              {pending ? <Loader className="size-4 animate-spin" /> : t("create")}
-            </Button>
-          </DialogFooter>
+          <form
+            className="flex flex-col gap-5"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (valid) run(() => createStudioWithLogin(form), t("studioCreated"), () => change(false));
+            }}
+          >
+            <Field id="st-name" label={t("fields.name")} required>
+              {(control) => <Input {...control} value={form.name} onChange={set("name")} autoFocus />}
+            </Field>
+            <Field id="st-person" label={t("fields.contactPerson")} required>
+              {(control) => <Input {...control} value={form.contactPerson} onChange={set("contactPerson")} />}
+            </Field>
+            <Field id="st-phone" label={t("fields.phone")}>
+              {(control) => <Input {...control} type="tel" inputMode="tel" value={form.contactPhone} onChange={set("contactPhone")} placeholder="+998" />}
+            </Field>
+            <Field id="st-email" label={t("fields.email")} required>
+              {(control) => <Input {...control} type="email" autoComplete="off" value={form.contactEmail} onChange={set("contactEmail")} />}
+            </Field>
+            <Field id="st-password" label={t("fields.password")} hint={t("fields.passwordHint")} required>
+              {(control) => <Input {...control} autoComplete="off" value={form.password} onChange={set("password")} />}
+            </Field>
+            <DialogFooter>
+              <Button variant="ghost" onClick={() => change(false)} disabled={pending}>{t("cancel")}</Button>
+              <Button type="submit" loading={pending} disabled={!valid}>{t("create")}</Button>
+            </DialogFooter>
+          </form>
         </DialogContent>
       </Dialog>
     </>
@@ -109,106 +95,60 @@ export function CreateStudioButton() {
 
 export function RenameStudioButton({ companyId, currentName }: { companyId: string; currentName: string }) {
   const t = useTranslations("contractors");
-  const tr = useTranslations();
-  const router = useRouter();
+  const { pending, run } = useAction();
   const [open, setOpen] = useState(false);
-  const [pending, start] = useTransition();
   const [name, setName] = useState(currentName);
-
-  function submit() {
-    start(async () => {
-      try {
-        const r = await renameContractor(companyId, name);
-        if (!r.ok) { toast.error(tr(`common.actionErrors.${r.error}` as "common.actionErrors.not_found")); return; }
-        toast.success(t("studioRenamed"));
-        setOpen(false);
-        router.refresh();
-      } catch {
-        toast.error(tr("common.error"));
-      }
-    });
-  }
 
   return (
     <>
-      <button
-        type="button"
-        onClick={() => { setName(currentName); setOpen(true); }}
-        className="grid size-8 place-items-center rounded-[var(--radius-m)] text-[var(--ink-3)] transition-colors hover:bg-[var(--surface-2)] hover:text-[var(--ink)]"
-        title={t("editName")}
-      >
-        <Pencil className="size-4" />
-      </button>
+      <Button
+        variant="glass"
+        icon={IconPencil}
+        iconOnly
+        aria-label={t("editName")}
+        onClick={() => {
+          setName(currentName);
+          setOpen(true);
+        }}
+      />
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="max-w-sm">
+        <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle>{t("editName")}</DialogTitle>
           </DialogHeader>
-          <Input value={name} onChange={(e) => setName(e.target.value)} autoFocus />
-          <DialogFooter>
-            <DialogClose asChild>
-              <Button variant="outline">{t("cancel")}</Button>
-            </DialogClose>
-            <Button onClick={submit} disabled={pending || name.trim().length < 2}>
-              {pending ? <Loader className="size-4 animate-spin" /> : t("save")}
-            </Button>
-          </DialogFooter>
+          <form
+            className="flex flex-col gap-5"
+            onSubmit={(e) => {
+              e.preventDefault();
+              run(() => renameContractor(companyId, name), t("studioRenamed"), () => setOpen(false));
+            }}
+          >
+            <Field id="st-rename" label={t("fields.name")}>
+              {(control) => <Input {...control} value={name} onChange={(e) => setName(e.target.value)} autoFocus />}
+            </Field>
+            <DialogFooter>
+              <Button variant="ghost" onClick={() => setOpen(false)} disabled={pending}>{t("cancel")}</Button>
+              <Button type="submit" loading={pending} disabled={name.trim().length < 2}>{t("save")}</Button>
+            </DialogFooter>
+          </form>
         </DialogContent>
       </Dialog>
     </>
   );
 }
 
+/** Loyihasi bor studiya öçirilmaydi: tugma ham çiqmaydi. */
 export function DeleteStudioButton({ companyId, studioName, hasProjects }: { companyId: string; studioName: string; hasProjects: boolean }) {
   const t = useTranslations("contractors");
-  const tr = useTranslations();
   const router = useRouter();
-  const [open, setOpen] = useState(false);
-  const [pending, start] = useTransition();
+  const confirm = useConfirm();
+  const { pending, run } = useAction();
+  if (hasProjects) return null;
 
-  function submit() {
-    start(async () => {
-      try {
-        const r = await deleteContractor(companyId);
-        if (!r.ok) { toast.error(tr(`common.actionErrors.${r.error}` as "common.actionErrors.not_found")); return; }
-        toast.success(t("studioDeleted"));
-        setOpen(false);
-        router.refresh();
-      } catch {
-        toast.error(tr("common.error"));
-      }
-    });
+  async function remove() {
+    const ok = await confirm({ title: t("deleteStudio"), description: t("deleteConfirm", { name: studioName }), confirmLabel: t("delete"), tone: "danger" });
+    if (ok) run(() => deleteContractor(companyId), t("studioDeleted"), () => router.replace("/contractors"));
   }
 
-  return (
-    <>
-      <button
-        type="button"
-        onClick={() => setOpen(true)}
-        disabled={hasProjects}
-        className="grid size-8 place-items-center rounded-[var(--radius-m)] text-[var(--danger)] transition-colors hover:bg-[var(--danger-soft)] disabled:cursor-not-allowed disabled:opacity-30"
-        title={hasProjects ? t("cannotDeleteHasProjects") : t("deleteStudio")}
-      >
-        <Trash className="size-4" />
-      </button>
-      <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="max-w-sm">
-          <DialogHeader>
-            <DialogTitle>{t("deleteStudio")}</DialogTitle>
-          </DialogHeader>
-          <p className="t-small text-[var(--ink-2)]">
-            {t("deleteConfirm", { name: studioName })}
-          </p>
-          <DialogFooter>
-            <DialogClose asChild>
-              <Button variant="outline">{t("cancel")}</Button>
-            </DialogClose>
-            <Button variant="destructive" onClick={submit} disabled={pending}>
-              {pending ? <Loader className="size-4 animate-spin" /> : t("delete")}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-    </>
-  );
+  return <Button variant="glass" icon={IconTrash} iconOnly aria-label={t("deleteStudio")} loading={pending} onClick={() => void remove()} />;
 }

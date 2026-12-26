@@ -1,60 +1,59 @@
 "use client";
-import { useTranslations } from "next-intl";
-import { useState, useTransition } from "react";
+import { useTransition } from "react";
+import { useRouter } from "next/navigation";
+import { useLocale, useTranslations } from "next-intl";
 import { toast } from "sonner";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter, DialogClose } from "@/components/ui/dialog";
-import { Button } from "@/components/ui/button";
-import { Label } from "@/components/ui/label";
-import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Button } from "@/components/ui-biib/Button";
+import { Field } from "@/components/ui-biib/Field";
+import { Input } from "@/components/ui-biib/Input";
+import { NativeSelect } from "@/components/ui-biib/NativeSelect";
+import { Textarea } from "@/components/ui-biib/Textarea";
+import { localizeName } from "@/lib/names";
+import { STAFF_POSITIONS } from "@/lib/permissions/positions";
 import { changePosition } from "@/server/actions/employees";
-import { shortName } from "@/lib/names";
 
-const POSITIONS = [
-  "direktor", "orinbosar", "koordinator", "bolim_boshligi",
-  "bosh_mutaxassis", "yetakchi_mutaxassis", "mutaxassis", "hr",
-] as const;
+export type PositionInfo = {
+  currentPosition: string;
+  currentPositionTitle?: string | null;
+  currentDepartmentId: string | null;
+  departments: { id: string; name: string }[];
+  managers: { id: string; fullName: string }[];
+};
 
 export function ChangePositionDialog({
+  open,
+  onOpenChange,
   userId,
   currentPosition,
   currentPositionTitle,
   currentDepartmentId,
   departments,
   managers,
-}: {
-  userId: string;
-  currentPosition: string;
-  currentPositionTitle?: string | null;
-  currentDepartmentId: string | null;
-  departments: { id: string; name: string }[];
-  managers: { id: string; fullName: string }[];
-}) {
+}: PositionInfo & { open: boolean; onOpenChange: (open: boolean) => void; userId: string }) {
   const t = useTranslations();
-  const [open, setOpen] = useState(false);
+  const locale = useLocale();
+  const router = useRouter();
   const [pending, start] = useTransition();
-  const [pos, setPos] = useState(currentPosition);
-  const [title, setTitle] = useState(currentPositionTitle ?? "");
-  const [dept, setDept] = useState<string>(currentDepartmentId ?? "");
-  const [reportsTo, setReportsTo] = useState<string>("");
-  const [reason, setReason] = useState("");
 
-  function onSubmit(e: React.FormEvent) {
+  function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    const fd = new FormData(e.currentTarget);
+    const text = (key: string) => String(fd.get(key) ?? "").trim() || null;
     start(async () => {
       try {
         const r = await changePosition({
           userId,
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          newPosition: pos as any,
-          positionTitle: title.trim() || null,
-          newDepartmentId: dept || null,
-          reportsToUserId: reportsTo || null,
-          reason: reason || undefined,
+          newPosition: text("position") ?? currentPosition,
+          positionTitle: text("positionTitle"),
+          newDepartmentId: text("departmentId"),
+          reportsToUserId: text("reportsTo"),
+          reason: text("reason") ?? undefined,
         });
         if (!r.ok) { toast.error(t(`common.actionErrors.${r.error}` as "common.actionErrors.not_found")); return; }
-        setOpen(false);
+        toast.success(t("common.saved"));
+        onOpenChange(false);
+        router.refresh();
       } catch {
         toast.error(t("common.error"));
       }
@@ -62,51 +61,44 @@ export function ChangePositionDialog({
   }
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>
-        <Button>{t("employees.changePosition.btn")}</Button>
-      </DialogTrigger>
-      <DialogContent>
-        <DialogHeader><DialogTitle>{t("employees.changePosition.title")}</DialogTitle></DialogHeader>
-        <form onSubmit={onSubmit} className="space-y-3">
-          <div className="space-y-1.5">
-            <Label>{t("employees.changePosition.newPosition")}</Label>
-            <Select value={pos} onValueChange={setPos}>
-              <SelectTrigger><SelectValue /></SelectTrigger>
-              <SelectContent>
-                {POSITIONS.map((p) => <SelectItem key={p} value={p}>{t(`positions.${p}`)}</SelectItem>)}
-              </SelectContent>
-            </Select>
-          </div>
-          <div className="space-y-1.5">
-            <Label>{t("employees.changePosition.positionTitle")}</Label>
-            <Input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={200} placeholder={t("employees.changePosition.positionTitlePlaceholder")} />
-          </div>
-          <div className="space-y-1.5">
-            <Label>{t("employees.changePosition.department")}</Label>
-            <Select value={dept} onValueChange={setDept}>
-              <SelectTrigger><SelectValue placeholder={t("common.selectPlaceholder")} /></SelectTrigger>
-              <SelectContent>
-                {departments.map((d) => <SelectItem key={d.id} value={d.id}>{d.name}</SelectItem>)}
-              </SelectContent>
-            </Select>
-          </div>
-          <div className="space-y-1.5">
-            <Label>{t("employees.changePosition.reportsTo")}</Label>
-            <Select value={reportsTo} onValueChange={setReportsTo}>
-              <SelectTrigger><SelectValue placeholder={t("common.selectPlaceholder")} /></SelectTrigger>
-              <SelectContent>
-                {managers.map((m) => <SelectItem key={m.id} value={m.id}>{shortName(m.fullName)}</SelectItem>)}
-              </SelectContent>
-            </Select>
-          </div>
-          <div className="space-y-1.5">
-            <Label>{t("employees.changePosition.reason")}</Label>
-            <Textarea value={reason} onChange={(e) => setReason(e.target.value)} rows={2} />
-          </div>
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-lg" aria-describedby={undefined}>
+        <DialogHeader>
+          <DialogTitle>{t("employees.changePosition.title")}</DialogTitle>
+        </DialogHeader>
+        <form onSubmit={submit} className="flex min-w-0 flex-col gap-5">
+          <Field id="pos-new" label={t("employees.changePosition.newPosition")} required>
+            {(c) => (
+              <NativeSelect {...c} name="position" defaultValue={currentPosition}>
+                {STAFF_POSITIONS.map((p) => <option key={p} value={p}>{t(`positions.${p}`)}</option>)}
+              </NativeSelect>
+            )}
+          </Field>
+          <Field id="pos-title" label={t("employees.changePosition.positionTitle")}>
+            {(c) => <Input {...c} name="positionTitle" maxLength={200} defaultValue={currentPositionTitle ?? ""} placeholder={t("employees.changePosition.positionTitlePlaceholder")} />}
+          </Field>
+          <Field id="pos-department" label={t("employees.changePosition.department")}>
+            {(c) => (
+              <NativeSelect {...c} name="departmentId" defaultValue={currentDepartmentId ?? ""}>
+                <option value="">{t("common.selectPlaceholder")}</option>
+                {departments.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
+              </NativeSelect>
+            )}
+          </Field>
+          <Field id="pos-manager" label={t("employees.changePosition.reportsTo")}>
+            {(c) => (
+              <NativeSelect {...c} name="reportsTo" defaultValue="">
+                <option value="">{t("common.selectPlaceholder")}</option>
+                {managers.map((m) => <option key={m.id} value={m.id}>{localizeName(m.fullName, locale)}</option>)}
+              </NativeSelect>
+            )}
+          </Field>
+          <Field id="pos-reason" label={t("employees.changePosition.reason")}>
+            {(c) => <Textarea {...c} name="reason" rows={2} maxLength={500} />}
+          </Field>
           <DialogFooter>
-            <DialogClose asChild><Button type="button" variant="ghost">{t("common.cancel")}</Button></DialogClose>
-            <Button type="submit" disabled={pending}>{t("common.save")}</Button>
+            <Button variant="ghost" onClick={() => onOpenChange(false)} disabled={pending}>{t("common.cancel")}</Button>
+            <Button type="submit" loading={pending}>{t("common.save")}</Button>
           </DialogFooter>
         </form>
       </DialogContent>

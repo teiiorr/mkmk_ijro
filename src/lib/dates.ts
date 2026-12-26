@@ -65,6 +65,25 @@ export function tashkentDayKey(d: Date | string): string {
   return toTashkent(new Date(d)).toISOString().slice(0, 10);
 }
 
+/** Röyxatni kunlarga böladi (Toşkent vaqti), tartib saqlanadi. */
+export function groupByDay<T>(items: readonly T[], date: (item: T) => Date): [day: string, items: T[]][] {
+  const days = new Map<string, T[]>();
+  for (const item of items) {
+    const day = tashkentDayKey(date(item));
+    days.set(day, [...(days.get(day) ?? []), item]);
+  }
+  return [...days];
+}
+
+/** Kun sarlavhasi: "Bugun", "Keça", "24-dekabr", ötgan yil bölsa yili bilan. */
+export function dayTitle(day: string, words: { today: string; yesterday: string }, locale = "uz-latn"): string {
+  const now = Date.now();
+  if (day === tashkentDayKey(new Date(now))) return words.today;
+  if (day === tashkentDayKey(new Date(now - 86_400_000))) return words.yesterday;
+  const full = formatDate(`${day}T12:00:00+05:00`, locale);
+  return day.slice(0, 4) === tashkentDayKey(new Date(now)).slice(0, 4) ? full.replace(/\s\d{4}$/, "") : full;
+}
+
 const REL: Record<string, { overdue: string; today: string; tomorrow: string; daysLeft: string; dayUnit: string }> = {
   "uz-latn": { overdue: "Kechikdi", today: "Bugun", tomorrow: "Ertaga", daysLeft: "kun qoldi", dayUnit: "kun" },
   "uz-cyrl": { overdue: "Кечикди", today: "Бугун", tomorrow: "Эртага", daysLeft: "кун қолди", dayUnit: "кун" },

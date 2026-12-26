@@ -22,7 +22,7 @@ export function Tooltip({ content, children, side = "top", className }: TooltipP
             sideOffset={8}
             collisionPadding={16}
             data-text="true"
-            className={cx("ui-tooltip material z-toast max-w-xs rounded-m px-3 py-2 t-small", className)}
+            className={cx("ui-tooltip z-toast max-w-xs rounded-m px-3 py-2 t-small", className)}
           >
             {content}
           </TooltipPrimitive.Content>

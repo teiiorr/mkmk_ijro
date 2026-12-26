@@ -3,17 +3,17 @@ import { useTransition } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { toast } from "sonner";
-import {
-  IconChevronLeft as ChevronLeft,
-  IconChevronRight as ChevronRight,
-  IconCircleCheck as CheckCircle,
-  IconFileInvoice as FileInvoice,
-} from "@tabler/icons-react";
+import { IconCash, IconCheck, IconChevronLeft, IconChevronRight, IconFileInvoice } from "@tabler/icons-react";
 import { Link } from "@/i18n/navigation";
-import { Button } from "@/components/ui/button";
+import { EmptyState } from "@/components/empty-state";
+import { MoneyBar } from "@/components/projects/money-bar";
+import { Button } from "@/components/ui-biib/Button";
 import { Card } from "@/components/ui-biib/Card";
+import { Line } from "@/components/ui-biib/Line";
 import { Status } from "@/components/ui-biib/Status";
 import { formatDate } from "@/lib/dates";
+import { moneyText } from "@/lib/money-text";
+import { cn } from "@/lib/utils";
 import { setStagePaymentStatus } from "@/server/actions/stages";
 import type { CurrencyTotal, RegisterRow } from "@/server/queries/finance";
 import { RegisterFiltersBar } from "./register-filters";
@@ -34,7 +34,7 @@ export type RegisterTableProps = {
   types: Opt[];
 };
 
-function MarkPaidButton({ paymentId, className }: { paymentId: string; className?: string }) {
+function MarkPaidButton({ paymentId }: { paymentId: string }) {
   const t = useTranslations("staffX.paymentsRegister");
   const tc = useTranslations("common");
   const router = useRouter();
@@ -53,8 +53,7 @@ function MarkPaidButton({ paymentId, className }: { paymentId: string; className
   }
 
   return (
-    <Button type="button" variant="soft" size="sm" onClick={onClick} disabled={pending} className={className}>
-      <CheckCircle className="size-4" />
+    <Button variant="glass" size="40" icon={IconCheck} onClick={onClick} loading={pending}>
       {t("markPaid")}
     </Button>
   );
@@ -66,10 +65,10 @@ function StatusChip({ status }: { status: string }) {
   return <Status tone={paid ? "success" : "warning"}>{paid ? t("paid") : t("pending")}</Status>;
 }
 
-/** Barcha loyihalar boʻyicha bosqich toʻlovlari reestri: filtrlar, valyuta kesimidagi jami, jadval/kartalar, sahifalash. */
+/** Barça loyihalar böyiça tölovlar: filtrlar, valyuta kesimida jami, telefonda qatorlar, keng ekranda jadval. */
 export function RegisterTable({ rows, total, page, pageSize, totals, canEdit, studios, projects, types }: RegisterTableProps) {
   const t = useTranslations("staffX.paymentsRegister");
-  const tp = useTranslations("projects.stagePayments");
+  const tr = useTranslations();
   const locale = useLocale();
   const router = useRouter();
   const pathname = usePathname();
@@ -88,177 +87,126 @@ export function RegisterTable({ rows, total, page, pageSize, totals, canEdit, st
     startNav(() => router.push(qs ? `${pathname}?${qs}` : pathname, { scroll: true }));
   }
 
-  const dateOf = (r: RegisterRow) =>
-    formatDate(r.paymentDate ? `${r.paymentDate}T12:00:00+05:00` : (r.paidAt ?? r.createdAt), locale);
-  // Tölovning barça hisob-fakturalari (bir neça bölişi mumkin), har biri alohida havola.
-  const invoice = (r: RegisterRow) =>
-    r.invoices.length > 0 ? (
-      <ul className="mt-1 space-y-0.5">
-        {r.invoices.map((inv) => (
-          <li key={inv.id} className="min-w-0">
-            <a
-              href={inv.url}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex max-w-full items-center gap-1.5 text-xs font-semibold text-[var(--tint)] hover:underline"
-            >
-              <FileInvoice className="size-3.5 shrink-0" />
-              <span className="truncate">{inv.name || tp("invoice")}</span>
-            </a>
-          </li>
-        ))}
-      </ul>
-    ) : null;
-  const amountTone = (r: RegisterRow) => (r.status === "paid" ? "text-[var(--success)]" : "text-[var(--warning)]");
+  // Tölangan, lekin sanasi nomaʼlum yozuv kiritilgan kunini tölov sanasi qilib körsatmaymiz.
+  const dateOf = (r: RegisterRow) => {
+    const day = r.paymentDate ? `${r.paymentDate}T12:00:00+05:00` : (r.paidAt ?? (r.status === "paid" ? null : r.createdAt));
+    return day ? formatDate(day, locale) : t("dateUnknown");
+  };
+  const contract = (r: RegisterRow) => r.contractNumber && `${t("contract")} ${r.contractNumber}`;
   const stageHref = (r: RegisterRow) => `/projects/${r.projectId}/stages/${r.stageId}`;
+  // Bir tölovning fakturalari bir neça bölişi mumkin: har biri alohida havola.
+  const invoices = (r: RegisterRow) =>
+    r.invoices.map((inv) => (
+      <a key={inv.id} href={inv.url} target="_blank" rel="noopener noreferrer" className="link flex min-h-11 min-w-0 items-center gap-2">
+        <IconFileInvoice className="size-5 shrink-0" stroke={1.75} aria-hidden />
+        <Line>{inv.name || tr("projects.stagePayments.invoice")}</Line>
+      </a>
+    ));
 
   return (
-    <div className="space-y-4">
+    <div className="flex min-w-0 flex-col gap-5">
       <RegisterFiltersBar studios={studios} projects={projects} types={types} />
 
-      {/* Valyuta kesimidagi jami — UZS va USD hech qachon qoʻshilmaydi (bitta idish) */}
-      {totals.length > 0 && (
-        <Card solid>
-          <div className="grid grid-cols-1 gap-x-6 gap-y-4 sm:grid-cols-2 lg:grid-cols-3">
-            {totals.map((tot) => (
-              <div key={tot.currency} className="min-w-0">
-                <p className="t-label text-[var(--ink-3)]">{t("totals", { currency: tot.currency })}</p>
-                <div className="mt-1.5 space-y-1 text-sm">
-                  <div className="flex items-center justify-between gap-3">
-                    <span className="text-[var(--ink-2)]">{t("paid")}</span>
-                    <span className="break-all text-right font-bold tabular-nums text-[var(--success)]">{formatMoney(tot.paid, tot.currency)}</span>
-                  </div>
-                  <div className="flex items-center justify-between gap-3">
-                    <span className="text-[var(--ink-2)]">{t("pending")}</span>
-                    <span className="break-all text-right font-bold tabular-nums text-[var(--warning)]">{formatMoney(tot.pending, tot.currency)}</span>
-                  </div>
-                </div>
-              </div>
-            ))}
-          </div>
+      {/* Valyutalar heç qaçon qöşilmaydi: har biri alohida karta. */}
+      {totals.map((tot) => (
+        <Card key={tot.currency}>
+          <MoneyBar
+            share={tot.paid + tot.pending > 0 ? (tot.paid / (tot.paid + tot.pending)) * 100 : 0}
+            left={{ label: t("paid"), value: moneyText(tr, tot.paid, tot.currency) }}
+            right={{ label: t("pending"), value: moneyText(tr, tot.pending, tot.currency) }}
+          />
         </Card>
-      )}
+      ))}
 
       {rows.length === 0 ? (
-        <Card solid className="py-14 text-center t-small text-[var(--ink-3)]">{t("empty")}</Card>
+        <Card>
+          <EmptyState icon={IconCash} title={t("empty")} />
+        </Card>
       ) : (
-        <div className={navigating ? "opacity-60 transition-opacity" : "transition-opacity"}>
-          {/* Desktop jadval — keng boʻlsa gorizontal suriladi */}
-          <Card solid bare className="hidden overflow-x-auto md:block">
-            <table className="w-full min-w-[960px] text-sm">
-              <thead className="bg-[var(--surface-2)] text-left text-[12px] font-semibold text-[var(--ink-2)]">
+        <div className={cn("transition-opacity", navigating && "opacity-60")}>
+          <Card className="xl:hidden">
+            <ul className="-my-2 divide-y divide-[var(--line)]">
+              {rows.map((r) => {
+                const about = [r.stageName, r.studioName, dateOf(r), contract(r), r.plannedAmount != null && `${t("planned")}: ${moneyText(tr, r.plannedAmount, r.projectCurrency)}`, r.createdByName && `${t("createdBy")}: ${r.createdByName}`, r.note].filter(Boolean).join(", ");
+                return (
+                  <li key={r.paymentId} className="py-2.5">
+                    <Link href={stageHref(r)} className="block">
+                      <span className="flex items-center justify-between gap-3">
+                        <Line still className="font-semibold text-[var(--ink)]">{r.projectName}</Line>
+                        <span className="shrink-0 font-semibold tabular-nums text-[var(--ink)]">{moneyText(tr, r.amount, r.currency)}</span>
+                      </span>
+                      <span className="mt-0.5 flex items-center justify-between gap-3">
+                        <Line className="text-[var(--ink-3)]">{about}</Line>
+                        <span className="shrink-0"><StatusChip status={r.status} /></span>
+                      </span>
+                    </Link>
+                    {invoices(r)}
+                    {canEdit && r.status !== "paid" && <div className="mt-2 flex justify-end"><MarkPaidButton paymentId={r.paymentId} /></div>}
+                  </li>
+                );
+              })}
+            </ul>
+          </Card>
+
+          <Card bare className="overflow-hidden max-xl:hidden">
+            <table className="data-table">
+              <colgroup>
+                <col className="w-[22%]" />
+                <col className="w-[22%]" />
+                <col className="w-[12%]" />
+                <col className="w-[17%]" />
+                <col className="w-[13%]" />
+                <col />
+              </colgroup>
+              <thead>
                 <tr>
-                  <th className="px-4 py-3">{t("date")}</th>
-                  <th className="px-4 py-3">{t("project")}</th>
-                  <th className="px-4 py-3">{t("stage")}</th>
-                  <th className="px-4 py-3 text-right">{t("amount")}</th>
-                  <th className="px-4 py-3 text-right">{t("planned")}</th>
-                  <th className="px-4 py-3">{t("status")}</th>
-                  <th className="px-4 py-3">{t("note")}</th>
-                  {canEdit && <th className="px-4 py-3" />}
+                  <th>{t("project")}</th>
+                  <th>{t("stage")}</th>
+                  <th>{t("date")}</th>
+                  <th className="num">{t("amount")}</th>
+                  <th>{t("status")}</th>
+                  <th>{t("note")}</th>
                 </tr>
               </thead>
               <tbody>
                 {rows.map((r) => (
-                  <tr key={r.paymentId} className="border-t border-[var(--border)] align-top transition-colors hover:bg-[var(--surface-2)]">
-                    <td className="whitespace-nowrap px-4 py-3 tabular-nums">{dateOf(r)}</td>
-                    <td className="max-w-[240px] px-4 py-3">
-                      <Link href={`/projects/${r.projectId}`} className="block truncate font-semibold hover:text-[var(--primary)]" title={r.projectName}>
-                        {r.projectName}
+                  <tr key={r.paymentId}>
+                    <td>
+                      <Link href={`/projects/${r.projectId}`}>
+                        <Line still className="font-semibold text-[var(--ink)]">{r.projectName}</Line>
+                        <Line className="t-small text-[var(--ink-3)]">{r.studioName ?? tr("projects.contractor.none")}</Line>
                       </Link>
-                      <p className="truncate text-xs text-[var(--muted)]">{r.studioName ?? "—"}</p>
                     </td>
-                    <td className="max-w-[220px] px-4 py-3">
-                      <Link href={stageHref(r)} className="block truncate font-medium hover:text-[var(--primary)]" title={r.stageName}>
-                        {r.stageName}
+                    <td>
+                      <Link href={stageHref(r)}>
+                        <Line className="text-[var(--ink)]">{r.stageName}</Line>
+                        <Line className="t-small text-[var(--ink-3)]">{contract(r)}</Line>
                       </Link>
-                      {r.contractNumber && (
-                        <p className="truncate text-xs text-[var(--muted)]">
-                          {t("contract")} {r.contractNumber}
-                        </p>
-                      )}
                     </td>
-                    <td className={`whitespace-nowrap px-4 py-3 text-right font-bold tabular-nums ${amountTone(r)}`}>
-                      {formatMoney(r.amount, r.currency)}
+                    <td><Line className="tabular-nums text-[var(--ink-2)]">{dateOf(r)}</Line></td>
+                    <td className="num">
+                      <span className="font-semibold text-[var(--ink)]">{formatMoney(r.amount, r.currency)}</span>
+                      {r.plannedAmount != null && <Line className="t-small text-[var(--ink-3)]">{`${t("planned")}: ${formatMoney(r.plannedAmount, r.projectCurrency)}`}</Line>}
                     </td>
-                    <td className="whitespace-nowrap px-4 py-3 text-right tabular-nums text-[var(--muted)]">
-                      {r.plannedAmount != null ? formatMoney(r.plannedAmount, r.projectCurrency) : "—"}
+                    <td><StatusChip status={r.status} /></td>
+                    <td>
+                      <Line className="text-[var(--ink-2)]">{[r.note, r.createdByName].filter(Boolean).join(", ")}</Line>
+                      {invoices(r)}
+                      {canEdit && r.status !== "paid" && <div className="mt-2 flex justify-end"><MarkPaidButton paymentId={r.paymentId} /></div>}
                     </td>
-                    <td className="px-4 py-3">
-                      <StatusChip status={r.status} />
-                    </td>
-                    <td className="max-w-[220px] px-4 py-3">
-                      {r.note && <p className="line-clamp-2 break-words text-xs">{r.note}</p>}
-                      <p className="truncate text-xs text-[var(--muted)]">{r.createdByName ?? "—"}</p>
-                      {invoice(r)}
-                    </td>
-                    {canEdit && (
-                      <td className="whitespace-nowrap px-4 py-3 text-right">
-                        {r.status !== "paid" && <MarkPaidButton paymentId={r.paymentId} />}
-                      </td>
-                    )}
                   </tr>
                 ))}
               </tbody>
             </table>
           </Card>
-
-          {/* Mobil ro'yxat — ajratuvchi qatorlar */}
-          <Card solid bare className="divide-y divide-[var(--line)] md:hidden">
-            {rows.map((r) => (
-              <div key={r.paymentId} className="p-4">
-                <div className="flex items-start justify-between gap-3">
-                  <p className={`min-w-0 break-words text-base font-bold tabular-nums ${amountTone(r)}`}>{formatMoney(r.amount, r.currency)}</p>
-                  <StatusChip status={r.status} />
-                </div>
-                <Link href={stageHref(r)} className="mt-2 block min-w-0">
-                  <p className="break-words text-sm font-semibold text-[var(--ink)]">{r.projectName}</p>
-                  <p className="break-words text-sm text-[var(--ink-2)]">
-                    {r.stageName}
-                    {r.contractNumber ? `, ${t("contract")} ${r.contractNumber}` : ""}
-                  </p>
-                </Link>
-                <p className="mt-1 truncate text-xs text-[var(--ink-3)]">
-                  {dateOf(r)}, {r.studioName ?? "—"}
-                </p>
-                {r.plannedAmount != null && (
-                  <p className="mt-1 text-xs text-[var(--ink-3)]">
-                    {t("planned")}: <span className="tabular-nums">{formatMoney(r.plannedAmount, r.projectCurrency)}</span>
-                  </p>
-                )}
-                {r.note && <p className="mt-1 break-words text-xs text-[var(--ink-2)]">{r.note}</p>}
-                {invoice(r)}
-                {r.createdByName && (
-                  <p className="mt-1 truncate text-xs text-[var(--ink-3)]">
-                    {t("createdBy")}: {r.createdByName}
-                  </p>
-                )}
-                {canEdit && r.status !== "paid" && <MarkPaidButton paymentId={r.paymentId} className="mt-3 w-full" />}
-              </div>
-            ))}
-          </Card>
         </div>
       )}
 
-      {/* Sahifalash */}
-      {total > 0 && (
-        <div className="flex flex-col items-center justify-between gap-3 sm:flex-row">
-          <p className="text-sm tabular-nums text-[var(--muted)]">{t("showing", { from: firstIdx, to: lastIdx, total })}</p>
-          {pages > 1 && (
-            <div className="flex items-center gap-2">
-              <Button type="button" variant="outline" size="sm" disabled={page <= 1 || navigating} onClick={() => goTo(page - 1)}>
-                <ChevronLeft className="size-4" />
-                {t("prev")}
-              </Button>
-              <span className="min-w-16 text-center text-sm font-semibold tabular-nums">
-                {page} / {pages}
-              </span>
-              <Button type="button" variant="outline" size="sm" disabled={page >= pages || navigating} onClick={() => goTo(page + 1)}>
-                {t("next")}
-                <ChevronRight className="size-4" />
-              </Button>
-            </div>
-          )}
+      {pages > 1 && (
+        <div className="flex items-center justify-between gap-3">
+          <Button variant="glass" icon={IconChevronLeft} iconOnly aria-label={t("prev")} disabled={page <= 1 || navigating} onClick={() => goTo(page - 1)} />
+          <span className="tabular-nums text-[var(--ink-2)]">{t("showing", { from: firstIdx, to: lastIdx, total })}</span>
+          <Button variant="glass" icon={IconChevronRight} iconOnly aria-label={t("next")} disabled={page >= pages || navigating} onClick={() => goTo(page + 1)} />
         </div>
       )}
     </div>

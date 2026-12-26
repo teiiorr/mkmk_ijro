@@ -2,7 +2,6 @@ import "server-only";
 import React from "react";
 import { Document, Page, Text, View, StyleSheet, renderToBuffer } from "@react-pdf/renderer";
 import { getTranslations } from "next-intl/server";
-import type { SQL } from "drizzle-orm";
 import { registerMontserrat } from "@/lib/pdf/fonts";
 import { getWeeklyBrief, type WeeklyBrief } from "@/server/queries/weekly-brief";
 import { weekOptionLabel } from "@/lib/reports/weekly-brief-core";
@@ -36,18 +35,16 @@ const s = StyleSheet.create({
 });
 
 const METRICS: (keyof WeeklyBrief["metrics"])[] = [
-  "activeProjects", "overdueStages", "dueSoonStages", "overdueTasks", "reviewQueue",
-  "pendingRequests", "stagesCompleted", "tasksCreated", "tasksCompleted", "paidUzs", "newProjects",
+  "activeProjects", "overdueStages", "dueSoonStages", "reviewQueue",
+  "pendingRequests", "stagesCompleted", "paidUzs", "newProjects",
 ];
-
-const TASK_METRICS = new Set<keyof WeeklyBrief["metrics"]>(["overdueTasks", "tasksCreated", "tasksCompleted"]);
 
 export async function buildWeeklyReportPdf(
   week: string,
-  opts: { canMoney: boolean; locale: string; tasks?: SQL | null },
+  opts: { canMoney: boolean; locale: string },
 ): Promise<Buffer> {
   const [brief, t, tApp] = await Promise.all([
-    getWeeklyBrief(week, { canMoney: opts.canMoney, locale: opts.locale, tasks: opts.tasks }),
+    getWeeklyBrief(week, { canMoney: opts.canMoney, locale: opts.locale }),
     getTranslations({ locale: opts.locale, namespace: "staffX.weeklyBrief" }),
     getTranslations({ locale: opts.locale, namespace: "app" }),
   ]);
@@ -60,9 +57,7 @@ export async function buildWeeklyReportPdf(
     const isMoney = key === "paidUzs";
     const masked = isMoney && !brief.canMoney;
     const val = masked ? "***" : isMoney ? `${fmtInt(brief.metrics[key])} UZS` : fmtInt(brief.metrics[key]);
-    // Koʻruvchining oʻz topshiriqlari uchun oʻtgan hafta qiymati yoʻq (snapshot butun markaz boʻyicha).
-    const noDelta = masked || (brief.tasksScoped && TASK_METRICS.has(key));
-    const d = brief.prev && !noDelta ? brief.metrics[key] - brief.prev[key] : 0;
+    const d = brief.prev && !masked ? brief.metrics[key] - brief.prev[key] : 0;
     return (
       <View style={s.row} key={key}>
         <Text style={s.cellLabel}>{t(`kpi.${key}` as "kpi.activeProjects")}</Text>
@@ -94,14 +89,13 @@ export async function buildWeeklyReportPdf(
 
         <View style={s.section}>
           <Text style={s.h2}>{t("pdf.metrics")}</Text>
-          {METRICS.filter((key) => !(brief.tasksScoped && key === "overdueTasks")).map(metricRow)}
+          {METRICS.map(metricRow)}
         </View>
 
         <View style={s.section}>
           <Text style={s.h2}>{t("pdf.thisWeek")}</Text>
           {bullet(t("pdf.completedStages"), fmtInt(ev.completedStages.length))}
           {bullet(t("pdf.newProjects"), fmtInt(ev.newProjects.length))}
-          {bullet(t("pdf.tasksCompleted"), fmtInt(brief.metrics.tasksCompleted))}
           {bullet(t("pdf.payments"), brief.canMoney ? `${fmtInt(paidTotal)} UZS` : "***")}
         </View>
 

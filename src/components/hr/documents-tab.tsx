@@ -1,114 +1,118 @@
 "use client";
-import { useTranslations, useLocale } from "next-intl";
+import { useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import { useLocale, useTranslations } from "next-intl";
 import { toast } from "sonner";
+import { IconFiles, IconFileUpload, IconTrash } from "@tabler/icons-react";
+import { EmptyState } from "@/components/empty-state";
+import { FileRow } from "@/components/files/file-list";
 import { useConfirm } from "@/components/ui/confirm-dialog";
-import { useRef, useState, useTransition } from "react";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { FileInput } from "@/components/ui/file-input";
-import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { uploadEmployeeDocument, deleteEmployeeDocument } from "@/server/actions/employees";
-import { IconTrash as Trash2, IconDownload as Download } from "@tabler/icons-react";
+import { Button } from "@/components/ui-biib/Button";
+import { Field } from "@/components/ui-biib/Field";
+import { Input } from "@/components/ui-biib/Input";
+import { NativeSelect } from "@/components/ui-biib/NativeSelect";
 import { formatDate } from "@/lib/dates";
+import { humanSize } from "@/lib/files/file-kind";
+import { deleteEmployeeDocument, uploadEmployeeDocument } from "@/server/actions/employees";
 
-type Doc = {
-  id: string;
-  title: string;
-  documentType: string;
-  fileUrl: string;
-  fileSize: number | null;
-  uploadedAt: Date | string;
-};
+type Doc = { id: string; title: string; documentType: string; fileUrl: string; fileSize: number | null; uploadedAt: Date | string };
+const TYPES = ["contract", "passport", "diploma", "medical", "certificate", "other"] as const;
 
-const TYPES = [
-  "contract", "passport", "diploma", "medical", "certificate", "other",
-] as const;
-
+/** Xodim hujjatlari: bosilsa oçiladi, HR qöşadi va öçiradi. */
 export function DocumentsTab({ userId, documents, canEdit }: { userId: string; documents: Doc[]; canEdit: boolean }) {
   const t = useTranslations();
-  const confirm = useConfirm();
   const locale = useLocale();
-  const fileRef = useRef<HTMLInputElement>(null);
+  const router = useRouter();
+  const confirm = useConfirm();
+  const [open, setOpen] = useState(false);
+  const [file, setFile] = useState<File | null>(null);
   const [pending, start] = useTransition();
-  const [docType, setDocType] = useState<string>("contract");
-  const [title, setTitle] = useState("");
 
-  function onUpload(e: React.FormEvent<HTMLFormElement>) {
+  function upload(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    const f = fileRef.current?.files?.[0];
-    if (!f || !title) return;
+    const fd = new FormData(e.currentTarget);
+    if (!file) return;
     start(async () => {
-      const r = await uploadEmployeeDocument(userId, docType, title, f);
-      if (!r.ok) { toast.error(t(`common.actionErrors.${r.error}` as "common.actionErrors.not_found")); return; }
-      setTitle("");
-      if (fileRef.current) fileRef.current.value = "";
+      try {
+        const r = await uploadEmployeeDocument(userId, String(fd.get("type")), String(fd.get("title")).trim(), file);
+        if (!r.ok) { toast.error(t(`common.actionErrors.${r.error}` as "common.actionErrors.not_found")); return; }
+        toast.success(t("common.saved"));
+        setOpen(false);
+        setFile(null);
+        router.refresh();
+      } catch {
+        toast.error(t("common.error"));
+      }
     });
   }
 
-  async function onDelete(id: string) {
-    if (!(await confirm({ description: t("common.confirmDelete"), tone: "danger" }))) return;
-    start(async () => { await deleteEmployeeDocument(id); });
+  async function remove(doc: Doc) {
+    if (!(await confirm({ title: t("projects.stageDocs.deleteConfirm", { name: doc.title }), confirmLabel: t("common.delete"), tone: "danger" }))) return;
+    start(async () => {
+      try {
+        await deleteEmployeeDocument(doc.id);
+        router.refresh();
+      } catch {
+        toast.error(t("common.error"));
+      }
+    });
   }
 
   return (
-    <div className="space-y-5">
-      {canEdit && (
-        <form onSubmit={onUpload} className="grid grid-cols-1 items-end gap-3 md:grid-cols-4">
-          <div className="space-y-1.5">
-            <Label>{t("employees.docs.type")}</Label>
-            <Select value={docType} onValueChange={setDocType} name="documentType">
-              <SelectTrigger><SelectValue /></SelectTrigger>
-              <SelectContent>
-                {TYPES.map((ty) => <SelectItem key={ty} value={ty}>{t(`employees.docs.types.${ty}` as "employees.docs.types.other")}</SelectItem>)}
-              </SelectContent>
-            </Select>
-          </div>
-          <div className="space-y-1.5">
-            <Label>{t("employees.docs.title")}</Label>
-            <Input value={title} onChange={(e) => setTitle(e.target.value)} required />
-          </div>
-          <div className="space-y-1.5 md:col-span-2">
-            <Label>{t("employees.docs.file")}</Label>
-            <FileInput ref={fileRef} required />
-          </div>
-          <div className="md:col-span-2 flex justify-end">
-            <Button type="submit" disabled={pending}>{t("employees.docs.upload")}</Button>
-          </div>
-        </form>
-      )}
-      <Table>
-        <TableHeader>
-          <TableRow>
-            <TableHead>{t("employees.docs.title")}</TableHead><TableHead>{t("employees.docs.type")}</TableHead>
-            <TableHead>{t("common.size")}</TableHead><TableHead>{t("employees.docs.uploaded")}</TableHead><TableHead></TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
+    <div className="flex flex-col gap-4">
+      {documents.length === 0 ? (
+        <EmptyState compact icon={IconFiles} title={t("employees.docs.noDocs")} />
+      ) : (
+        <ul className="-my-2 divide-y divide-[var(--line)]">
           {documents.map((d) => (
-            <TableRow key={d.id}>
-              <TableCell className="text-[var(--ink)]">{d.title}</TableCell>
-              <TableCell className="text-[var(--ink-2)]">{t(`employees.docs.types.${d.documentType}` as "employees.docs.types.other")}</TableCell>
-              <TableCell className="tabular-nums text-[var(--ink-2)]">{d.fileSize ? `${Math.round(d.fileSize / 1024)} KB` : "—"}</TableCell>
-              <TableCell className="tabular-nums text-[var(--ink-2)]">{formatDate(d.uploadedAt, locale)}</TableCell>
-              <TableCell className="text-right">
-                <Button asChild variant="ghost" size="icon">
-                  <a href={d.fileUrl}><Download className="size-4" /></a>
-                </Button>
-                {canEdit && (
-                  <Button variant="ghost" size="icon" onClick={() => onDelete(d.id)} disabled={pending}>
-                    <Trash2 className="size-4" />
-                  </Button>
-                )}
-              </TableCell>
-            </TableRow>
+            <FileRow
+              key={d.id}
+              href={d.fileUrl}
+              name={d.title}
+              fileName={d.fileUrl}
+              sub={[t(`employees.docs.types.${d.documentType}` as "employees.docs.types.other"), humanSize(d.fileSize), formatDate(d.uploadedAt as Date, locale)].filter(Boolean).join(", ")}
+            >
+              {canEdit && <Button iconOnly variant="ghost" icon={IconTrash} className="-mr-3" disabled={pending} aria-label={`${t("common.delete")}: ${d.title}`} onClick={() => void remove(d)} />}
+            </FileRow>
           ))}
-          {documents.length === 0 && (
-            <TableRow><TableCell colSpan={5} className="py-6 text-center text-[var(--ink-3)]">{t("employees.docs.noDocs")}</TableCell></TableRow>
-          )}
-        </TableBody>
-      </Table>
+        </ul>
+      )}
+
+      {canEdit && (
+        <div className="flex justify-end">
+          <Dialog open={open} onOpenChange={setOpen}>
+            <DialogTrigger asChild>
+              <Button icon={IconFileUpload}>{t("employees.docs.add")}</Button>
+            </DialogTrigger>
+            <DialogContent className="sm:max-w-lg" aria-describedby={undefined}>
+              <DialogHeader>
+                <DialogTitle>{t("employees.docs.add")}</DialogTitle>
+              </DialogHeader>
+              <form onSubmit={upload} className="flex min-w-0 flex-col gap-5">
+                <Field id="doc-file" label={t("employees.docs.file")} required>
+                  {(c) => <FileInput id={c.id} onFileChange={setFile} />}
+                </Field>
+                <Field id="doc-title" label={t("employees.docs.title")} required>
+                  {(c) => <Input {...c} name="title" maxLength={255} autoComplete="off" />}
+                </Field>
+                <Field id="doc-type" label={t("employees.docs.type")} required>
+                  {(c) => (
+                    <NativeSelect {...c} name="type" defaultValue="contract">
+                      {TYPES.map((type) => <option key={type} value={type}>{t(`employees.docs.types.${type}`)}</option>)}
+                    </NativeSelect>
+                  )}
+                </Field>
+                <DialogFooter>
+                  <Button variant="ghost" onClick={() => setOpen(false)} disabled={pending}>{t("common.cancel")}</Button>
+                  <Button type="submit" loading={pending} disabled={!file}>{t("employees.docs.upload")}</Button>
+                </DialogFooter>
+              </form>
+            </DialogContent>
+          </Dialog>
+        </div>
+      )}
     </div>
   );
 }

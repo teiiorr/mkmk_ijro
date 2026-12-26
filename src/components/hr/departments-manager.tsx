@@ -1,164 +1,158 @@
 "use client";
-import { useTranslations } from "next-intl";
-import { useConfirm } from "@/components/ui/confirm-dialog";
 import { useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import { useLocale, useTranslations } from "next-intl";
+import { toast } from "sonner";
+import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
+import { IconBuilding, IconDotsVertical, IconPencil, IconPlus, IconTrash } from "@tabler/icons-react";
+import { EmptyState } from "@/components/empty-state";
+import { useConfirm } from "@/components/ui/confirm-dialog";
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Button } from "@/components/ui-biib/Button";
 import { Card } from "@/components/ui-biib/Card";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Textarea } from "@/components/ui/textarea";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { shortName } from "@/lib/names";
-import { IconPencil as Pencil, IconTrash as Trash2, IconPlus as Plus, IconX as X } from "@tabler/icons-react";
-import { createDepartment, updateDepartment, deleteDepartment } from "@/server/actions/departments";
+import { Disclosure } from "@/components/ui-biib/Disclosure";
+import { Field } from "@/components/ui-biib/Field";
+import { Input } from "@/components/ui-biib/Input";
+import { MENU_ITEM } from "@/components/ui-biib/menu";
+import { NativeSelect } from "@/components/ui-biib/NativeSelect";
 import { PageHeader } from "@/components/ui-biib/PageHeader";
+import { IconTile, RowText } from "@/components/ui-biib/Rows";
+import { Textarea } from "@/components/ui-biib/Textarea";
+import { localizeName } from "@/lib/names";
+import { createDepartment, deleteDepartment, updateDepartment } from "@/server/actions/departments";
+import type { DepartmentRow } from "@/server/queries/departments";
 
-type Dept = {
-  id: string;
-  name: string;
-  parentDepartmentId: string | null;
-  headUserId: string | null;
-  headFullName: string | null;
-  memberCount: number;
-  nameUzLatn?: string | null;
-  nameUzCyrl?: string | null;
-  nameRu?: string | null;
-  nameEn?: string | null;
-  description?: string | null;
-};
-type Manager = { id: string; fullName: string };
+const TRANSLATIONS = ["nameUzLatn", "nameUzCyrl", "nameRu", "nameEn"] as const;
 
-export function DepartmentsManager({ departments, managers }: { departments: Dept[]; managers: Manager[] }) {
+/** Bölimlar röyxati. Qator bosilsa tahrirlaş oynasi oçiladi. */
+export function DepartmentsManager({ departments, managers }: { departments: DepartmentRow[]; managers: { id: string; fullName: string }[] }) {
   const t = useTranslations();
+  const locale = useLocale();
+  const router = useRouter();
   const confirm = useConfirm();
   const [pending, start] = useTransition();
-  const [editing, setEditing] = useState<string | "new" | null>(null);
+  const [editing, setEditing] = useState<DepartmentRow | "new" | null>(null);
+  const current = editing === "new" ? null : editing;
+  const person = (name: string) => localizeName(name, locale);
 
-  function onSubmit(e: React.FormEvent<HTMLFormElement>, id: string | "new") {
+  const run = (action: () => Promise<unknown>) =>
+    start(async () => {
+      try {
+        await action();
+        toast.success(t("common.saved"));
+        setEditing(null);
+        router.refresh();
+      } catch {
+        toast.error(t("common.error"));
+      }
+    });
+
+  function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const fd = new FormData(e.currentTarget);
-    const payload = {
-      name: String(fd.get("name") ?? ""),
-      nameRu: (fd.get("nameRu") as string) || null,
-      nameEn: (fd.get("nameEn") as string) || null,
-      nameUzLatn: (fd.get("nameUzLatn") as string) || null,
-      nameUzCyrl: (fd.get("nameUzCyrl") as string) || null,
-      description: (fd.get("description") as string) || null,
-      parentDepartmentId: (fd.get("parentDepartmentId") as string) || null,
-      headUserId: (fd.get("headUserId") as string) || null,
+    const text = (key: string) => String(fd.get(key) ?? "").trim() || null;
+    const values = {
+      name: text("name") ?? "",
+      nameUzLatn: text("nameUzLatn"),
+      nameUzCyrl: text("nameUzCyrl"),
+      nameRu: text("nameRu"),
+      nameEn: text("nameEn"),
+      description: text("description"),
+      parentDepartmentId: text("parentDepartmentId"),
+      headUserId: text("headUserId"),
     };
-    start(async () => {
-      if (id === "new") await createDepartment(payload);
-      else await updateDepartment(id, payload);
-      setEditing(null);
-    });
+    run(() => (current ? updateDepartment(current.id, values) : createDepartment(values)));
   }
 
-  async function onDelete(id: string) {
-    if (!(await confirm({ description: t("common.confirmDelete"), tone: "danger" }))) return;
-    start(async () => { await deleteDepartment(id); });
+  async function remove(d: DepartmentRow) {
+    if (await confirm({ title: t("departments.deleteConfirm", { name: d.name }), confirmLabel: t("common.delete"), tone: "danger" })) run(() => deleteDepartment(d.id));
   }
-
-  // Oddiy funksiya, komponent emas: har renderda yangi komponent turi yaratilsa, React
-  // formani qayta montaj qilib, kiritilayotgan matnni öçirib yuborardi.
-  // key: boşqa bölimni tahrirlaşga ötganda forma qayta montaj qilinsin, aks holda maydonlar
-  // oldingi bölim qiymatlarini saqlab, ularni yangi bölimga yozib yuborardi.
-  const renderForm = (id: string | "new", initial?: Partial<Dept>) => (
-    <Card solid key={id}>
-      <form onSubmit={(e) => onSubmit(e, id)} className="grid grid-cols-1 gap-4 md:grid-cols-2">
-        <div className="space-y-1.5 md:col-span-2">
-          <Label>{t("departments.fields.name")}</Label>
-          <Input name="name" required defaultValue={initial?.name ?? ""} />
-        </div>
-        <div className="space-y-1.5">
-          <Label>{t("departments.fields.head")}</Label>
-          <Select name="headUserId" defaultValue={initial?.headUserId ?? undefined}>
-            <SelectTrigger><SelectValue placeholder={t("common.selectPlaceholder")} /></SelectTrigger>
-            <SelectContent>
-              {managers.map((m) => <SelectItem key={m.id} value={m.id}>{shortName(m.fullName)}</SelectItem>)}
-            </SelectContent>
-          </Select>
-        </div>
-        <div className="space-y-1.5">
-          <Label>{t("departments.fields.parent")}</Label>
-          <Select name="parentDepartmentId" defaultValue={initial?.parentDepartmentId ?? undefined}>
-            <SelectTrigger><SelectValue placeholder={t("common.selectPlaceholder")} /></SelectTrigger>
-            <SelectContent>
-              {departments
-                .filter((d) => d.id !== initial?.id)
-                .map((d) => <SelectItem key={d.id} value={d.id}>{d.name}</SelectItem>)}
-            </SelectContent>
-          </Select>
-        </div>
-        <div className="space-y-1.5">
-          <Label>{t("departments.fields.nameRu")}</Label>
-          <Input name="nameRu" defaultValue={initial?.nameRu ?? ""} />
-        </div>
-        <div className="space-y-1.5">
-          <Label>{t("departments.fields.nameEn")}</Label>
-          <Input name="nameEn" defaultValue={initial?.nameEn ?? ""} />
-        </div>
-        <div className="space-y-1.5">
-          <Label>{t("departments.fields.nameUzLatn")}</Label>
-          <Input name="nameUzLatn" defaultValue={initial?.nameUzLatn ?? ""} />
-        </div>
-        <div className="space-y-1.5">
-          <Label>{t("departments.fields.nameUzCyrl")}</Label>
-          <Input name="nameUzCyrl" defaultValue={initial?.nameUzCyrl ?? ""} />
-        </div>
-        <div className="space-y-1.5 md:col-span-2">
-          <Label>{t("departments.fields.description")}</Label>
-          <Textarea name="description" rows={2} defaultValue={initial?.description ?? ""} />
-        </div>
-        <div className="flex justify-end gap-2 md:col-span-2">
-          <Button type="button" variant="ghost" onClick={() => setEditing(null)}><X className="size-4" /> {t("common.cancel")}</Button>
-          <Button type="submit" disabled={pending}>{t("common.save")}</Button>
-        </div>
-      </form>
-    </Card>
-  );
 
   return (
-    <div className="flex flex-col gap-4">
-      {/* Qöşiş tugmasi sarlavha qatorida: tahrir holati şu komponentda, şuning uçun sarlavha ham şu yerda. */}
+    <div>
       <PageHeader
         title={t("departments.pageTitle")}
-        actions={
-          editing !== "new" ? (
-            <Button onClick={() => setEditing("new")}><Plus className="size-4" /> {t("departments.addBtn")}</Button>
-          ) : undefined
-        }
+        actions={<Button icon={IconPlus} className="btn-compact" onClick={() => setEditing("new")}><span className="btn-text">{t("departments.addBtn")}</span></Button>}
       />
-      {editing === "new" && renderForm("new")}
 
-      <Card solid bare className="overflow-hidden">
-        <Table>
-          <TableHeader>
-            <TableRow><TableHead>{t("departments.table.name")}</TableHead><TableHead>{t("departments.table.head")}</TableHead><TableHead>{t("departments.table.members")}</TableHead><TableHead></TableHead></TableRow>
-          </TableHeader>
-          <TableBody>
+      <Card>
+        {departments.length === 0 ? (
+          <EmptyState compact icon={IconBuilding} title={t("departments.empty")} />
+        ) : (
+          <ul className="-my-2 divide-y divide-[var(--line)]">
             {departments.map((d) => (
-              <TableRow key={d.id}>
-                <TableCell className="font-medium text-[var(--ink)]">{d.name}</TableCell>
-                <TableCell className="text-[var(--ink-2)]">{d.headFullName ?? "—"}</TableCell>
-                <TableCell className="tabular-nums text-[var(--ink-2)]">{d.memberCount}</TableCell>
-                <TableCell className="space-x-1 text-right">
-                  <Button variant="ghost" size="icon" aria-label={t("common.edit")} onClick={() => setEditing(d.id)}><Pencil className="size-4" /></Button>
-                  <Button variant="ghost" size="icon" aria-label={t("common.delete")} onClick={() => onDelete(d.id)}><Trash2 className="size-4" /></Button>
-                </TableCell>
-              </TableRow>
+              <li key={d.id} className="flex items-center gap-1">
+                <button type="button" onClick={() => setEditing(d)} className="pressable flex min-h-[4.25rem] min-w-0 flex-1 items-center gap-3 py-2.5 text-left">
+                  <IconTile icon={IconBuilding} />
+                  <RowText title={d.name} sub={[t("staffX.staffDirectory.members", { count: d.memberCount }), d.headFullName && `${t("departments.table.head")}: ${person(d.headFullName)}`].filter(Boolean).join(", ")} />
+                </button>
+                <DropdownMenu.Root>
+                  <DropdownMenu.Trigger asChild>
+                    <Button iconOnly variant="ghost" icon={IconDotsVertical} className="-mr-3" disabled={pending} aria-label={`${t("common.actions")}: ${d.name}`} />
+                  </DropdownMenu.Trigger>
+                  <DropdownMenu.Portal>
+                    <DropdownMenu.Content align="end" sideOffset={4} className="menu-panel">
+                      <DropdownMenu.Item className={MENU_ITEM} onSelect={() => setEditing(d)}>
+                        <IconPencil className="size-5 text-[var(--ink-3)]" />
+                        {t("common.edit")}
+                      </DropdownMenu.Item>
+                      <DropdownMenu.Item className={`${MENU_ITEM} text-[var(--danger)]`} onSelect={() => void remove(d)}>
+                        <IconTrash className="size-5" />
+                        {t("common.delete")}
+                      </DropdownMenu.Item>
+                    </DropdownMenu.Content>
+                  </DropdownMenu.Portal>
+                </DropdownMenu.Root>
+              </li>
             ))}
-            {departments.length === 0 && (
-              <TableRow><TableCell colSpan={4} className="py-6 text-center text-[var(--ink-3)]">{t("departments.empty")}</TableCell></TableRow>
-            )}
-          </TableBody>
-        </Table>
+          </ul>
+        )}
       </Card>
 
-      {editing && editing !== "new" && (
-        renderForm(editing, departments.find((d) => d.id === editing) ?? undefined)
-      )}
+      <Dialog open={editing !== null} onOpenChange={(open) => !open && setEditing(null)}>
+        <DialogContent className="sm:max-w-lg" aria-describedby={undefined}>
+          <DialogHeader>
+            <DialogTitle>{t(current ? "departments.editTitle" : "departments.addBtn")}</DialogTitle>
+          </DialogHeader>
+          <form onSubmit={submit} className="flex min-w-0 flex-col gap-5">
+            <Field id="dept-name" label={t("departments.fields.name")} required>
+              {(c) => <Input {...c} name="name" minLength={2} maxLength={255} defaultValue={current?.name ?? ""} autoComplete="off" />}
+            </Field>
+            <Field id="dept-head" label={t("departments.fields.head")}>
+              {(c) => (
+                <NativeSelect {...c} name="headUserId" defaultValue={current?.headUserId ?? ""}>
+                  <option value="">{t("common.selectPlaceholder")}</option>
+                  {managers.map((m) => <option key={m.id} value={m.id}>{person(m.fullName)}</option>)}
+                </NativeSelect>
+              )}
+            </Field>
+            <Field id="dept-parent" label={t("departments.fields.parent")}>
+              {(c) => (
+                <NativeSelect {...c} name="parentDepartmentId" defaultValue={current?.parentDepartmentId ?? ""}>
+                  <option value="">{t("common.selectPlaceholder")}</option>
+                  {departments.filter((d) => d.id !== current?.id).map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
+                </NativeSelect>
+              )}
+            </Field>
+            <Disclosure title={t("common.moreInfo")}>
+              <div className="flex flex-col gap-5">
+                {TRANSLATIONS.map((key) => (
+                  <Field key={key} id={`dept-${key}`} label={t(`departments.fields.${key}`)}>
+                    {(c) => <Input {...c} name={key} maxLength={255} defaultValue={current?.[key] ?? ""} autoComplete="off" />}
+                  </Field>
+                ))}
+                <Field id="dept-description" label={t("departments.fields.description")}>
+                  {(c) => <Textarea {...c} name="description" rows={3} defaultValue={current?.description ?? ""} />}
+                </Field>
+              </div>
+            </Disclosure>
+            <DialogFooter>
+              <Button variant="ghost" onClick={() => setEditing(null)} disabled={pending}>{t("common.cancel")}</Button>
+              <Button type="submit" loading={pending}>{t("common.save")}</Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

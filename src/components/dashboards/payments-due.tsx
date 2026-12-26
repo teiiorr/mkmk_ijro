@@ -2,11 +2,10 @@ import { getTranslations } from "next-intl/server";
 import { listPayables } from "@/server/queries/finance";
 import { Section } from "@/components/ui-biib/Section";
 import { Card } from "@/components/ui-biib/Card";
-import { Rows, Row } from "@/components/ui-biib/Rows";
+import { Rows, Row, RowText } from "@/components/ui-biib/Rows";
+import { moneyText } from "@/lib/money-text";
 
-const money = (n: number, cur: string) => `${Math.round(n).toLocaleString("ru-RU")} ${cur}`;
-
-// Kutish rangi: 14+ kun (qizil) · 7+ kun (sariq) · aks holda kulrang.
+// Kutish rangi: 14 kundan qizil, 7 kundan sariq, aks holda kulrang.
 function ageColor(days: number | null): string {
   if (days == null) return "var(--ink-3)";
   if (days >= 14) return "var(--danger)";
@@ -16,8 +15,8 @@ function ageColor(days: number | null): string {
 
 /** Toʻlanadigan toʻlovlar — qabul qilingan, ammo hali toʻlanmagan bosqich toʻlovlari
  *  (eng koʻp kutganlari yuqorida). Moliya nimani toʻlashini va qancha kutilganini koʻradi. */
-export async function PaymentsDueWidget() {
-  const t = await getTranslations("dashboard.paymentsDue");
+export async function PaymentsDueWidget({ registerLink }: { registerLink: boolean }) {
+  const [t, tAll] = await Promise.all([getTranslations("dashboard.paymentsDue"), getTranslations()]);
   const { accepted } = await listPayables();
   if (accepted.length === 0) return null;
 
@@ -25,23 +24,23 @@ export async function PaymentsDueWidget() {
   const top = sorted.slice(0, 6);
 
   return (
-    <Section title={t("title")} seeAllHref="/projects/payments" seeAllLabel={t("all")}>
-      <Card solid bare className="px-5 sm:px-6">
+    <Section title={t("title")} seeAllHref={registerLink ? "/projects/payments" : undefined} seeAllLabel={t("all")}>
+      <Card>
         <Rows>
           {top.map((r) => (
             <Row key={r.stageId} href={`/projects/${r.projectId}`}>
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-semibold text-[var(--ink)]">{r.projectName}</p>
-                <p className="truncate t-micro text-[var(--ink-3)]">{[r.studioName, r.stageName].filter(Boolean).join(" — ")}</p>
-              </div>
-              <div className="shrink-0 pl-3 text-right">
-                <p className="text-sm font-bold tabular-nums text-[var(--ink)]">{money(r.remaining, r.currency)}</p>
-                {r.daysSinceCompleted != null && r.daysSinceCompleted > 0 && (
-                  <p className="t-micro tabular-nums" style={{ color: ageColor(r.daysSinceCompleted) }}>
-                    {t("daysWaiting", { n: r.daysSinceCompleted })}
-                  </p>
-                )}
-              </div>
+              <RowText
+                title={r.projectName}
+                sub={[r.studioName, r.stageName].filter(Boolean).join(", ")}
+                aside={
+                  <>
+                    <span className="block font-semibold text-[var(--ink)]">{moneyText(tAll, r.remaining, r.currency)}</span>
+                    {r.daysSinceCompleted != null && r.daysSinceCompleted > 0 && (
+                      <span className="t-small block" style={{ color: ageColor(r.daysSinceCompleted) }}>{t("daysWaiting", { n: r.daysSinceCompleted })}</span>
+                    )}
+                  </>
+                }
+              />
             </Row>
           ))}
         </Rows>

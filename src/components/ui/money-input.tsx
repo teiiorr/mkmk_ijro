@@ -1,6 +1,6 @@
 "use client";
 import * as React from "react";
-import { Input } from "@/components/ui/input";
+import { Input } from "@/components/ui-biib/Input";
 
 /** "6000000" → "6 000 000"; bitta kasr ajratgiçini ("." yoki ",") saqlaydi. */
 function format(raw: string): string {

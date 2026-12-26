@@ -2,13 +2,14 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { toast } from "sonner";
-import { IconBell as Bell, IconChecks as CheckCheck } from "@tabler/icons-react";
-import { Button } from "@/components/ui/button";
+import { IconBell, IconChecks } from "@tabler/icons-react";
+import { Button } from "@/components/ui-biib/Button";
 import { useTranslations, useLocale } from "next-intl";
 import { usePathname } from "@/i18n/navigation";
 import { cn } from "@/lib/utils";
 import { markAllRead, markNotificationRead, markNotificationsReadByPath } from "@/server/actions/notifications";
 import { formatDateTime } from "@/lib/dates";
+import { Line } from "@/components/ui-biib/Line";
 
 // Bildirişnoma havolasi bilan joriy yölni soliştiriş uçun (?query va #hash hisobga olinmaydi).
 const linkPath = (link: string) => link.replace(/[?#].*$/, "");
@@ -22,12 +23,10 @@ type Item = {
   createdAt: string;
 };
 
-export function NotificationBell() {
+export function NotificationBell({ allHref }: { allHref: string }) {
   const t = useTranslations();
   const locale = useLocale();
   const pathname = usePathname();
-  // Studiya portalida bildirishnomalar sahifasi /contractor ostida (dashboard yo'q).
-  const notifsHref = pathname.startsWith("/contractor") ? "/contractor/notifications" : "/notifications";
   const [open, setOpen] = useState(false);
   const [unread, setUnread] = useState(0);
   const [items, setItems] = useState<Item[]>([]);
@@ -42,8 +41,8 @@ export function NotificationBell() {
     function onClick(e: MouseEvent) {
       if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
     }
-    document.addEventListener("mousedown", onClick);
-    return () => document.removeEventListener("mousedown", onClick);
+    document.addEventListener("pointerdown", onClick);
+    return () => document.removeEventListener("pointerdown", onClick);
   }, []);
 
   const refreshCount = useCallback(async () => {
@@ -151,50 +150,40 @@ export function NotificationBell() {
 
   return (
     <div ref={ref} className="relative">
-      <Button variant="ghost" size="icon" aria-label={t("nav.notifications")} onClick={toggle} className="relative">
-        <Bell className="size-5 sm:size-[22px]" />
-        {unread > 0 && (
-          <span className="absolute top-1.5 right-1.5 min-w-[18px] h-[18px] px-1 rounded-[6px] bg-[var(--tint)] text-[var(--on-tint)] text-[10px] font-bold tabular flex items-center justify-center ring-2 ring-[var(--surface)]">
-            {unread > 99 ? "99+" : unread}
-          </span>
-        )}
-      </Button>
+      <Button iconOnly variant="ghost" icon={IconBell} aria-label={unread > 0 ? `${t("nav.notifications")}: ${unread}` : t("nav.notifications")} aria-expanded={open} onClick={toggle} />
+      {unread > 0 && <span aria-hidden className="nav-count check-in pointer-events-none absolute right-0.5 top-0.5">{unread > 99 ? "99+" : unread}</span>}
       {open && (
-        <div className="fixed left-2 right-2 top-[64px] z-50 rounded-[var(--radius-panel)] glass-strong overflow-hidden sm:absolute sm:left-auto sm:right-0 sm:top-full sm:mt-3 sm:w-[380px] sm:max-w-[calc(100vw-1rem)]">
-          <div className="px-5 py-4 border-b border-[var(--line)] flex items-center justify-between">
-            <p className="font-bold text-base text-[var(--ink)]">{t("nav.notifications")}</p>
-            {unread > 0 && (
-              <button onClick={readAll} className="text-xs font-bold text-[var(--tint)] inline-flex items-center gap-1.5 hover:underline">
-                <CheckCheck className="size-3.5" /> {t("notifications.markAllRead")}
-              </button>
-            )}
+        <div className="menu-in fixed left-2 right-2 top-[calc(var(--header-h)+var(--safe-top)+0.5rem)] z-modal rounded-[var(--radius-panel)] glass-strong overflow-hidden sm:absolute sm:left-auto sm:right-0 sm:top-full sm:mt-3 sm:w-[380px] sm:max-w-[calc(100vw-1rem)]">
+          <div className="flex min-h-14 items-center justify-between gap-3 border-b border-[var(--line)] pl-5 pr-3">
+            <p className="t-h4 text-[var(--ink)]">{t("nav.notifications")}</p>
+            {unread > 0 && <Button variant="ghost" size="40" icon={IconChecks} onClick={() => void readAll()}>{t("notifications.markAllRead")}</Button>}
           </div>
-          <div className="max-h-[60vh] overflow-y-auto">
+          <div className="max-h-[60dvh] overflow-y-auto overscroll-contain">
             {items.length === 0 ? (
-              <p className="text-center text-sm text-[var(--ink-2)] font-medium py-10">{t("notifications.empty")}</p>
+              <p className="py-10 text-center text-[var(--ink-2)]">{t("notifications.empty")}</p>
             ) : (
               items.map((n) => (
                 <Link
                   key={n.id}
-                  href={n.link ?? notifsHref}
+                  href={n.link ?? allHref}
                   onClick={() => openItem(n)}
                   className={cn(
-                    "block px-5 py-3.5 border-b border-[var(--line)] last:border-0 hover:bg-[var(--surface-2)] transition-colors relative",
-                    !n.isRead && "bg-[color-mix(in_oklab,var(--tint)_10%,transparent)]"
+                    "block border-b border-[var(--line)] px-5 py-3 transition-colors last:border-0 hover:bg-[var(--surface-2)]",
+                    !n.isRead && "bg-[var(--surface-2)]"
                   )}
                 >
-                  {!n.isRead && <span className="absolute left-2 top-1/2 -translate-y-1/2 size-2 rounded-full bg-[var(--tint)]" />}
-                  <p className="text-[14px] font-bold leading-snug pl-3 text-[var(--ink)]">{n.title}</p>
-                  {n.message && <p className="text-[12px] text-[var(--ink-2)] mt-1 leading-snug line-clamp-2 pl-3 font-medium">{n.message}</p>}
-                  <p className="text-[11px] text-[var(--ink-3)] mt-1 tabular pl-3 font-medium">{formatDateTime(n.createdAt, locale)}</p>
+                  <span className="flex items-center gap-2.5">
+                    {!n.isRead && <span aria-hidden className="size-2.5 shrink-0 rounded-full bg-[var(--tint)]" />}
+                    <Line still className="flex-1 font-medium text-[var(--ink)]">{n.title}</Line>
+                  </span>
+                  {n.message && <Line className="t-small text-[var(--ink-2)]">{n.message}</Line>}
+                  <span className="t-small tabular-nums text-[var(--ink-3)]">{formatDateTime(n.createdAt, locale)}</span>
                 </Link>
               ))
             )}
           </div>
-          <div className="px-5 py-3 border-t border-[var(--line)]">
-            <Link href={notifsHref} onClick={() => setOpen(false)} className="text-sm text-[var(--tint)] font-bold hover:underline">
-              {t("notifications.viewAll")}
-            </Link>
+          <div className="flex justify-end border-t border-[var(--line)] px-5 py-1">
+            <Link href={allHref} onClick={() => setOpen(false)} className="link inline-flex min-h-11 items-center">{t("notifications.viewAll")}</Link>
           </div>
         </div>
       )}

@@ -1,63 +1,26 @@
 import { getTranslations } from "next-intl/server";
-import { Card } from "@/components/ui-biib/Card";
-import {
-  IconShieldLock as ShieldLock,
-  IconExternalLink as ExternalLink,
-  IconCertificate as Certificate,
-  IconBrandTelegram as Telegram,
-  IconBrandInstagram as Instagram,
-  IconPhone as Phone,
-} from "@tabler/icons-react";
+import { IconBrandInstagram, IconBrandTelegram, IconCertificate, IconInfoCircle, IconPhone, IconScale } from "@tabler/icons-react";
+import { InfoRow } from "@/components/projects/info-row";
+import { Disclosure } from "@/components/ui-biib/Disclosure";
 
-const CONTACT_CLS =
-  "inline-flex items-center gap-1.5 t-small font-semibold text-[var(--ink-2)] transition-colors hover:text-[var(--tint)]";
-const LINK_CLS =
-  "inline-flex items-center gap-1 font-semibold text-[var(--tint)] transition-colors hover:text-[var(--tint-hover)]";
-
-// Dastur muallifi haqida — mualliflik va intellektual mulk toʻgʻrisidagi eslatma.
+/** Dastur muallifi haqida: mualliflik va intellektual mulk eslatmasi, aloqa. */
 export async function DeveloperCard() {
-  const t = await getTranslations("developer");
+  const t = await getTranslations();
   return (
-    <Card className="flex flex-col gap-4">
-      <h2 className="font-[family-name:var(--font-ui)] text-[1.0625rem] font-bold tracking-tight text-[var(--ink)] sm:text-[1.1875rem]">
-        {t("title")}
-      </h2>
-
-      <p className="t-body leading-relaxed text-[var(--ink)]">{t("p1")}</p>
-
-      {/* Huquqiy eslatma: bitta --surface-2 qadam, ramkasiz */}
-      <div className="flex items-start gap-2.5 rounded-[var(--radius-m)] bg-[var(--surface-2)] p-4 t-small">
-        <ShieldLock className="mt-0.5 size-4 shrink-0 text-[var(--tint)]" aria-hidden />
-        <div className="flex flex-col gap-2">
-          <p className="leading-relaxed text-[var(--ink)]">{t("p2")}</p>
-          <p className="leading-relaxed text-[var(--ink-3)]">{t("p3")}</p>
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 pt-0.5">
-            <a href="/guvohnoma-dgu-68862.pdf" target="_blank" rel="noreferrer" className={LINK_CLS}>
-              <Certificate className="size-4" aria-hidden />
-              {t("cert")}
-            </a>
-            <a href="https://lex.uz/uz/docs/-1022944" target="_blank" rel="noreferrer" className={LINK_CLS}>
-              <ExternalLink className="size-3.5" aria-hidden />
-              {t("lex")}
-            </a>
-          </div>
-        </div>
+    <Disclosure title={t("developer.title")} icon={IconInfoCircle}>
+      <div className="flex flex-col gap-4 text-[var(--ink-2)]">
+        <p className="text-[var(--ink)]">{t("developer.p1")}</p>
+        <p>{t("developer.p2")}</p>
+        <p>{t("developer.p3")}</p>
+        <p>{t("developer.contacts")}</p>
+        <ul className="split-list overflow-hidden">
+          <InfoRow icon={IconBrandTelegram} label="Telegram" value="@B_D_Murodkhojaev" href="https://t.me/B_D_Murodkhojaev" newTab />
+          <InfoRow icon={IconBrandInstagram} label="Instagram" value="@teiior" href="https://instagram.com/teiior" newTab />
+          <InfoRow icon={IconPhone} label={t("common.phone")} value="+998 88 464 96 69" href="tel:+998884649669" />
+          <InfoRow icon={IconCertificate} label="DGU 68862" value={t("developer.cert")} href="/guvohnoma-dgu-68862.pdf" newTab />
+          <InfoRow icon={IconScale} label="Lex.uz" value={t("developer.lex")} href="https://lex.uz/uz/docs/-1022944" newTab />
+        </ul>
       </div>
-
-      <div className="flex flex-col gap-2">
-        <p className="t-small font-semibold text-[var(--ink)]">{t("contacts")}</p>
-        <div className="flex flex-wrap gap-x-5 gap-y-2">
-          <a href="https://t.me/B_D_Murodkhojaev" target="_blank" rel="noreferrer" className={CONTACT_CLS}>
-            <Telegram className="size-4" aria-hidden /> @B_D_Murodkhojaev
-          </a>
-          <a href="https://instagram.com/teiior" target="_blank" rel="noreferrer" className={CONTACT_CLS}>
-            <Instagram className="size-4" aria-hidden /> @teiior
-          </a>
-          <a href="tel:+998884649669" className={CONTACT_CLS}>
-            <Phone className="size-4" aria-hidden /> +998 88 464 96 69
-          </a>
-        </div>
-      </div>
-    </Card>
+    </Disclosure>
   );
 }

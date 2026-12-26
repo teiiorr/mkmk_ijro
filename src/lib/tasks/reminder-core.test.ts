@@ -150,8 +150,8 @@ describe("message helpers", () => {
 
   it("kontragent links go to the contractor portal", () => {
     expect(taskLinkFor("kontragent", "abc")).toBe("/contractor/tasks/abc");
-    expect(taskLinkFor("mutaxassis", "abc")).toBe("/tasks/abc");
-    expect(taskLinkFor(null, "abc")).toBe("/tasks/abc");
+    expect(taskLinkFor("mutaxassis", "abc")).toBe("/contractors/tasks/abc");
+    expect(taskLinkFor(null, "abc")).toBe("/contractors/tasks/abc");
   });
 
   it("parses lookback env with a safe fallback", () => {

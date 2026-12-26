@@ -2,9 +2,7 @@ import type { ReactNode } from "react";
 import { Card } from "@/components/ui-biib/Card";
 
 /**
- * Yagona auth kartasi (A6.7). Qattiq `--surface` karta — oyna-ustida-oyna EMAS
- * (auth chromasi allaqachon oyna). Sarlavha chapga tekis, jiddiy, Manrope, oltin emas.
- * Bitta ustun, bitta yoʻl: forma, soʻng pastda matnli ikkilamchi havolalar.
+ * Kiriş sahifalarining kartasi: sarlavha çapda, forma, pastda ikkilamçi havolalar.
  */
 export function AuthShell({
   title,
@@ -21,9 +19,7 @@ export function AuthShell({
     <Card solid className="p-6 sm:p-8">
       <div className="flex flex-col gap-7">
         <div className="flex flex-col gap-1.5">
-          <h1 className="font-[family-name:var(--font-ui)] text-[1.375rem] font-bold tracking-tight text-[var(--ink)] sm:text-[1.5rem]">
-            {title}
-          </h1>
+          <h1 className="t-h1">{title}</h1>
           {subtitle && <p className="t-small text-[var(--ink-2)]">{subtitle}</p>}
         </div>
         {children}
@@ -35,6 +31,5 @@ export function AuthShell({
   );
 }
 
-/** Auth ikkilamchi matn havolasi uchun umumiy klass (xotirjam, koʻk, ramkasiz). */
-export const AUTH_LINK =
-  "font-semibold text-[var(--tint)] transition-colors hover:text-[var(--tint-hover)]";
+/** Ikkilamçi havola: kök va qalin, bosiş maydoni 44 px. */
+export const AUTH_LINK = "link inline-flex min-h-11 items-center";
