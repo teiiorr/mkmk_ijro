@@ -1,0 +1,24 @@
+node_modules/
+.next/
+.env
+.env.local
+.env.*.local
+.env.production
+.env.staging
+uploads/
+*.log
+.DS_Store
+
+# Backups
+*.dump
+/var/backups/
+
+# Next.js generated (build-mode specific) — never commit
+next-env.d.ts
+
+# tooling
+CLAUDE.md
+.claude/
+
+/coverage/
+

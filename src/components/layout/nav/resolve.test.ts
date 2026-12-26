@@ -1,0 +1,113 @@
+import { describe, expect, it } from "vitest";
+import type { Position } from "@/lib/db/schema";
+import { STAFF_NAV } from "./staff-nav";
+import { activeKey, resolveNav, visibleItems } from "./resolve";
+import { isGroup, type NavFlags, type NavViewer } from "./types";
+
+const viewer = (position: Position, isOwner = false, flags: Partial<NavFlags> = {}): NavViewer => ({
+  position,
+  isOwner,
+  flags: { contractors: false, money: false, reports: false, employees: false, taskSupervisor: false, ...flags },
+});
+
+const topKeys = (v: NavViewer) =>
+  resolveNav(STAFF_NAV, v).map((e) => (e.type === "group" ? e.group.key : e.item.key));
+
+describe("resolveNav — guruhlar va ko'rinish", () => {
+  it("bo'sh guruh yashiriladi, bitta bolali guruh havolaga aylanadi", () => {
+    // mutaxassis: admin guruhi (reports/audit/owner) hammasi yopiq → yashirin;
+    // team guruhi (employees faqat flag bilan, departments admin) ham yopiq → yashirin.
+    const r = resolveNav(STAFF_NAV, viewer("mutaxassis"));
+    const adminEntry = r.find((e) => (e.type === "group" ? e.group.key : e.groupKey) === "admin");
+    expect(adminEntry).toBeUndefined();
+    const teamEntry = r.find((e) => (e.type === "group" ? e.group.key : e.groupKey) === "team");
+    expect(teamEntry).toBeUndefined();
+    // Xodimlar huquqi bor hr: team guruhida faqat "employees" qoladi → havolaga aylanadi.
+    const rhr = resolveNav(STAFF_NAV, viewer("hr", false, { employees: true }));
+    const team = rhr.find((e) => e.type === "link" && e.groupKey === "team");
+    expect(team && team.type === "link" && team.item.key).toBe("employees");
+  });
+
+  it("direktor: 8 ta yuqori daraja (admin → reports, team → departments havolasiga yigʻiladi)", () => {
+    const keys = topKeys(viewer("direktor", false, { contractors: true, money: true, reports: true }));
+    // auditLog/owner endi faqat egaga koʻrinadi → admin guruhida yolgʻiz "reports" qoladi va havolaga aylanadi.
+    // Xodimlar direktorga ham yopiq → team guruhida yolğiz "departments" qoladi.
+    expect(keys).toEqual(["dashboard", "work", "projects", "councils", "departments", "info", "yangiAlifbo", "reports"]);
+  });
+
+  it("mutaxassis: boshqaruv yo'q, team va admin yashirin", () => {
+    const keys = topKeys(viewer("mutaxassis"));
+    // dashboard, work, projects, councils, info; team va admin boʻsh → yashirin
+    expect(keys).toContain("work");
+    expect(keys).toContain("councils");
+    expect(keys).not.toContain("admin");
+    expect(keys).not.toContain("team");
+    expect(keys).toContain("info");
+    expect(keys).toContain("yangiAlifbo");
+  });
+
+  it("hr: tasks/taskControl yo'q (STAFF), employees ko'rinadi", () => {
+    const r = resolveNav(STAFF_NAV, viewer("hr", false, { employees: true }));
+    const items = visibleItems(r).map((i) => i.key);
+    expect(items).not.toContain("tasks");
+    expect(items).not.toContain("taskControl");
+    expect(items).toContain("employees");
+    expect(items).toContain("myWork");
+  });
+
+  it("Xodimlar faqat employees flag bilan: direktor, örinbosar va boşqa hr körmaydi", () => {
+    for (const p of ["direktor", "orinbosar", "hr"] as const) {
+      const items = visibleItems(resolveNav(STAFF_NAV, viewer(p, false, { contractors: true, money: true, reports: true }))).map((i) => i.key);
+      expect(items).not.toContain("employees");
+    }
+    const allowed = visibleItems(resolveNav(STAFF_NAV, viewer("mutaxassis", true, { employees: true }))).map((i) => i.key);
+    expect(allowed).toContain("employees");
+  });
+
+  it("owner (mutaxassis lavozimda): admin guruhi va owner paneli ham ko'rinadi", () => {
+    const keys = topKeys(viewer("mutaxassis", true, { contractors: true, money: true, reports: true }));
+    expect(keys).toContain("admin");
+    const items = visibleItems(resolveNav(STAFF_NAV, viewer("mutaxassis", true, { reports: true }))).map((i) => i.key);
+    expect(items).toContain("owner");
+  });
+});
+
+describe("activeKey — eng uzun mos prefiks", () => {
+  const v = viewer("direktor", false, { contractors: true, money: true, reports: true });
+  const items = visibleItems(resolveNav(STAFF_NAV, v));
+
+  it("/tasks/control → taskControl (/tasks'dan uzunroq)", () => {
+    expect(activeKey("/tasks/control", items, v)).toBe("taskControl");
+  });
+  it("/projects/payments → payments", () => {
+    expect(activeKey("/projects/payments", items, v)).toBe("payments");
+  });
+  it("/projects/123 → allProjects", () => {
+    expect(activeKey("/projects/123", items, v)).toBe("allProjects");
+  });
+  it("/contractors/requests → studios", () => {
+    expect(activeKey("/contractors/requests", items, v)).toBe("studios");
+  });
+  it("/reports/slippage → reports", () => {
+    expect(activeKey("/reports/slippage", items, v)).toBe("reports");
+  });
+  it("mos kelmasa — null", () => {
+    expect(activeKey("/settings", items, v)).toBeNull();
+  });
+});
+
+describe("activeKey — fallbackMatch", () => {
+  it("HR uchun /employees/123 → employees", () => {
+    const v = viewer("hr", false, { employees: true });
+    const items = visibleItems(resolveNav(STAFF_NAV, v));
+    expect(activeKey("/employees/123", items, v)).toBe("employees");
+  });
+});
+
+// isGroup type guard ishlatilishini tasdiqlash (import ishlatilmay qolmasin).
+describe("isGroup", () => {
+  it("guruhni ajratadi", () => {
+    const g = STAFF_NAV.entries.find((e) => isGroup(e));
+    expect(g && isGroup(g)).toBe(true);
+  });
+});

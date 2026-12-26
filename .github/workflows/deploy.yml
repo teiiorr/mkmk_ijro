@@ -1,0 +1,163 @@
+name: Deploy to Production
+
+# MANUAL ONLY. Ijro Platform infrastructure is not provisioned yet (see
+# DEPLOY.md), so there is no automatic deploy on push. Run it from the Actions
+# tab once the repo variables below are set. Every target value comes from a
+# repo variable with NO fallback; the first step fails the job if one is empty.
+#
+# Required repo variables: DEPLOY_HOST, DEPLOY_PATH, APP_SERVICE, WORKER_UNIT,
+# UPLOADS_DIR, HEALTH_URL, SERVER_IP. Required secret: DEPLOY_SSH_KEY
+# (optional: DEPLOY_KNOWN_HOSTS).
+on:
+  workflow_dispatch: {}   # manual deploy from the Actions tab
+
+# One deploy at a time; never cancel a run mid-swap (that could leave
+# `current` half-pointed).
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest          # Linux build → Linux artifact (same arch as the droplet)
+    timeout-minutes: 20
+    env:
+      DEPLOY_HOST: ${{ vars.DEPLOY_HOST }}
+      DEPLOY_PATH: ${{ vars.DEPLOY_PATH }}
+      APP_SERVICE: ${{ vars.APP_SERVICE }}
+      WORKER_UNIT: ${{ vars.WORKER_UNIT }}
+      UPLOADS_DIR: ${{ vars.UPLOADS_DIR }}
+      HEALTH_URL: ${{ vars.HEALTH_URL }}
+      SERVER_IP: ${{ vars.SERVER_IP }}
+    steps:
+      # Runs before anything else: no fallbacks exist, so an unset variable
+      # stops the job here.
+      - name: Check deploy variables
+        env:
+          HAS_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY != '' }}
+        run: |
+          fail=0
+          for name in DEPLOY_HOST DEPLOY_PATH APP_SERVICE WORKER_UNIT UPLOADS_DIR HEALTH_URL SERVER_IP; do
+            value="${!name}"
+            if [ -z "$value" ]; then
+              echo "::error::Repository variable $name is not set (see DEPLOY.md)"
+              fail=1
+            fi
+          done
+          if [ "$HAS_SSH_KEY" != "true" ]; then
+            echo "::error::Secret DEPLOY_SSH_KEY is not set"
+            fail=1
+          fi
+          exit "$fail"
+
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      # Full install (incl. devDeps) so `next build` AND the tsx worker have
+      # what they need. These node_modules are linux/amd64 — the droplet's arch.
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      - name: Build (standalone)
+        run: CI=true NODE_OPTIONS='--max-old-space-size=4096' pnpm build
+
+      # Secrets handling unchanged: the private key is written 0600 and removed
+      # with the runner; the host key is pinned (prefer the KNOWN_HOSTS secret,
+      # fall back to a keyscan) so we don't blindly trust-on-first-use.
+      - name: Setup SSH
+        run: |
+          mkdir -p ~/.ssh && chmod 700 ~/.ssh
+          printf '%s\n' "${{ secrets.DEPLOY_SSH_KEY }}" > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+          if [ -n "${{ secrets.DEPLOY_KNOWN_HOSTS }}" ]; then
+            printf '%s\n' "${{ secrets.DEPLOY_KNOWN_HOSTS }}" > ~/.ssh/known_hosts
+          else
+            ssh-keyscan -H "$SERVER_IP" >> ~/.ssh/known_hosts 2>/dev/null
+          fi
+          chmod 600 ~/.ssh/known_hosts
+
+      # Ship the WHOLE built tree (built .next + linux node_modules + src/ +
+      # scripts/ + tsconfig.json + drizzle/ + public/ + config) to a fresh
+      # release dir. Shipping src/ + scripts/ + devDeps is what keeps the tsx
+      # worker working — the old workflow omitted them and the worker broke.
+      - name: Upload release
+        run: |
+          RELEASE="$(date -u +%Y%m%d-%H%M%S)"
+          echo "RELEASE=$RELEASE" >> "$GITHUB_ENV"
+          RELEASE_DIR="${DEPLOY_PATH}/releases/${RELEASE}"
+          echo "RELEASE_DIR=$RELEASE_DIR" >> "$GITHUB_ENV"
+          ssh "$DEPLOY_HOST" "mkdir -p '$RELEASE_DIR'"
+          rsync -az --delete \
+            --exclude='.git' \
+            --exclude='uploads' \
+            --exclude='.env' \
+            --exclude='.env.*' \
+            --exclude='.claude' \
+            --exclude='coverage' \
+            ./ "$DEPLOY_HOST:$RELEASE_DIR/"
+
+      # Gated migration, then atomic swap, restart, and a /api/health smoke that
+      # rolls back on failure. Identical remote logic to deploy.sh, minus the
+      # build (already done on the runner).
+      - name: Migrate, swap, restart, smoke-check
+        run: |
+          ssh "$DEPLOY_HOST" \
+            "export RELEASE_DIR='$RELEASE_DIR' DEPLOY_PATH='$DEPLOY_PATH' \
+                    APP_SERVICE='$APP_SERVICE' WORKER_UNIT='$WORKER_UNIT' \
+                    UPLOADS_DIR='$UPLOADS_DIR' HEALTH_URL='$HEALTH_URL'; bash -euo pipefail -s" <<'REMOTE'
+          set -euo pipefail
+          corepack enable >/dev/null 2>&1 || true
+          SHARED_ENV="${DEPLOY_PATH}/shared/.env.production"
+          [ -f "${SHARED_ENV}" ] || { echo "✗ ${SHARED_ENV} missing"; exit 1; }
+
+          ln -sfn "${UPLOADS_DIR}" "${RELEASE_DIR}/uploads"
+          ln -sf  "${SHARED_ENV}"  "${RELEASE_DIR}/.env.production"
+          cd "${RELEASE_DIR}"
+
+          echo "→ db:migrate (gated; old release stays live on failure)"
+          set -a; . "${SHARED_ENV}"; set +a
+          pnpm db:migrate
+
+          PREV="$(readlink -f "${DEPLOY_PATH}/current" 2>/dev/null || true)"
+          ln -sfn "${RELEASE_DIR}" "${DEPLOY_PATH}/current"
+
+          echo "→ restart ${APP_SERVICE}"
+          sudo systemctl restart "${APP_SERVICE}"
+          if [ -n "${WORKER_UNIT}" ]; then
+            sudo systemctl restart "${WORKER_UNIT}.timer" 2>/dev/null \
+              || echo "(worker timer not installed yet)"
+          fi
+
+          echo "→ smoke: ${HEALTH_URL}"
+          code=000
+          for i in 1 2 3 4 5 6; do
+            code="$(curl -ksS -o /dev/null -w '%{http_code}' --max-time 10 "${HEALTH_URL}" || echo 000)"
+            [ "${code}" = "200" ] && break
+            sleep 3
+          done
+          if [ "${code}" != "200" ]; then
+            echo "✗ smoke failed (HTTP ${code}). Rolling back."
+            if [ -n "${PREV}" ] && [ -d "${PREV}" ]; then
+              ln -sfn "${PREV}" "${DEPLOY_PATH}/current"
+              sudo systemctl restart "${APP_SERVICE}"
+              echo "↩ rolled back to $(basename "${PREV}")"
+            fi
+            sudo journalctl -u "${APP_SERVICE}" -n 20 --no-pager || true
+            exit 1
+          fi
+          echo "✓ smoke OK"
+
+          cd "${DEPLOY_PATH}/releases" && ls -1t | tail -n +6 | xargs -r rm -rf
+          REMOTE
+
+      - name: Clean up SSH key
+        if: always()
+        run: rm -f ~/.ssh/id_ed25519

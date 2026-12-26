@@ -1,0 +1,52 @@
+plugins {
+    id 'com.android.application'
+}
+
+// The web app host the WebView opens and keeps in-app. There is deliberately
+// no default: pass it on every build, e.g. ./gradlew assembleDebug -PappHost=app.example.uz
+def appHost = (project.findProperty("appHost") ?: "").toString().trim().toLowerCase(Locale.ROOT)
+def appHostError = null
+if (appHost.isEmpty()) {
+    appHostError = "Missing Gradle property appHost. Set -PappHost=<your.domain> (bare host name, e.g. -PappHost=app.example.uz)."
+} else if (!(appHost ==~ /^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$/)) {
+    appHostError = "Invalid appHost '" + appHost + "'. Set -PappHost=<your.domain> as a bare host name, without https:// or a path."
+}
+if (appHostError != null) {
+    // Checked once the task graph is known, so root-only tasks such as
+    // `gradle wrapper` still run, while any :app task (assemble, install...) fails.
+    gradle.taskGraph.whenReady { graph ->
+        if (graph.allTasks.any { it.project == project }) {
+            throw new GradleException(appHostError)
+        }
+    }
+}
+
+android {
+    namespace 'uz.tashkilot.ijro'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId "uz.tashkilot.ijro"
+        minSdk 26
+        targetSdk 34
+        versionCode 1
+        versionName "1.0"
+
+        buildConfigField "String", "APP_HOST", "\"" + appHost + "\""
+    }
+
+    buildFeatures {
+        buildConfig true
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}

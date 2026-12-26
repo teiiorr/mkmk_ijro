@@ -1,0 +1,63 @@
+name: Android APK
+
+# Manual only. The WebView host has no default: set the repo variable APP_HOST
+# (bare host name, e.g. app.example.uz) before running. It is passed to Gradle
+# as -PappHost (read by android/app/build.gradle).
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      APP_HOST: ${{ vars.APP_HOST }}
+    steps:
+      - name: Check APP_HOST
+        run: |
+          if [ -z "$APP_HOST" ]; then
+            echo "::error::Repository variable APP_HOST is not set (bare host name, e.g. app.example.uz)"; exit 1
+          fi
+
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install SDK packages
+        run: sdkmanager "platform-tools" "platforms;android-34" "build-tools;34.0.0"
+
+      - name: Generate Gradle wrapper (pinned)
+        working-directory: android
+        run: gradle wrapper --gradle-version 8.7
+
+      - name: Build debug APK
+        working-directory: android
+        run: ./gradlew assembleDebug -PappHost="$APP_HOST" --no-daemon --stacktrace
+
+      - name: Stage APK
+        run: cp android/app/build/outputs/apk/debug/app-debug.apk ijro-platform.apk
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ijro-platform-apk
+          path: ijro-platform.apk
+
+      - name: Publish to Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: apk-v${{ github.run_number }}
+          name: Ijro APK v${{ github.run_number }}
+          body: |
+            WebView APK
+            Install: Sozlamalar → Xavfsizlik → "Noma'lum manbalar"ga ruxsat bering, so'ng APK'ni oching.
+          files: ijro-platform.apk

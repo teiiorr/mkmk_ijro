@@ -1,0 +1,16 @@
+# /etc/systemd/system/ijro-platform-worker.timer
+# -----------------------------------------------------------------------------
+# Runs the Ijro Platform worker once a day at 08:00 Asia/Tashkent. TEMPLATE
+# config, installed together with ijro-platform-worker.service.
+# Persistent=true catches up a run missed while the box was off.
+# Verify with:  systemctl list-timers ijro-platform-worker.timer
+[Unit]
+Description=Run Ijro Platform deadline reminders daily at 08:00 (Asia/Tashkent)
+
+[Timer]
+OnCalendar=*-*-* 08:00:00 Asia/Tashkent
+Persistent=true
+Unit=ijro-platform-worker.service
+
+[Install]
+WantedBy=timers.target

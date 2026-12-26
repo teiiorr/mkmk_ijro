@@ -1,0 +1,25 @@
+import "./globals.css";
+import type { Metadata, Viewport } from "next";
+import { APP_NAME } from "@/lib/brand";
+
+export const metadata: Metadata = {
+  title: APP_NAME,
+  description: "Corporate task, project and HR management",
+};
+
+// viewportFit:'cover' env(safe-area-inset-*) qiymatlari notchli telefonlarda
+// haqiqiy qiymatga aylanişi uçun kerak — usiz har bir safe-area inset 0 böladi.
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#f4f2ed" },
+    { media: "(prefers-color-scheme: dark)", color: "#0a1026" },
+  ],
+};
+
+// Root layout shunçaki ötkazib yuborişi kerak — <html>/<body> uçun locale layout javobgar.
+export default function RootLayout({ children }: { children: React.ReactNode }) {
+  return children;
+}

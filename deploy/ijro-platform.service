@@ -1,0 +1,49 @@
+# /etc/systemd/system/ijro-platform.service
+# -----------------------------------------------------------------------------
+# App unit TEMPLATE for Ijro Platform. Not installable as is: the placeholders
+# below must be replaced first (deploy/setup-server.sh does this), otherwise
+# systemd rejects the unit (WorkingDirectory= is not an absolute path).
+#   __APP_USER__    system user the app runs as
+#   __APP_DIR__     base dir holding releases/, shared/ and the `current` symlink
+#   __ENV_FILE__    secrets file, normally __APP_DIR__/shared/.env.production
+#   __UPLOAD_DIR__  persistent uploads dir (outside releases), same as UPLOAD_DIR
+#
+# Runtime model used by deploy.sh / deploy.yml: the `current` symlink points at
+# a FULL built release (node_modules + .next + src + scripts + tsconfig), so the
+# app runs `next start` and the worker (ijro-platform-worker) runs tsx from the
+# same dir. (A lower-memory alternative is the standalone server,
+# `node .next/standalone/server.js`, which is what the Dockerfile uses.)
+#
+# Manual install (after replacing the placeholders):
+#   sudo cp deploy/ijro-platform.service /etc/systemd/system/ijro-platform.service
+#   sudo systemctl daemon-reload && sudo systemctl enable --now ijro-platform
+[Unit]
+Description=Ijro Platform (Next.js)
+After=network.target postgresql.service
+Wants=postgresql.service
+
+[Service]
+Type=simple
+User=__APP_USER__
+Group=__APP_USER__
+WorkingDirectory=__APP_DIR__/current
+EnvironmentFile=__ENV_FILE__
+# corepack provides pnpm; use an absolute node path and pnpm via the launcher.
+ExecStart=/usr/bin/env pnpm start
+Restart=on-failure
+RestartSec=5
+StandardOutput=journal
+StandardError=journal
+KillSignal=SIGINT
+TimeoutStopSec=20
+
+# Sandboxing: only the paths the app must write to are writable.
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+# uploads live outside the release; .next/cache is written at runtime.
+ReadWritePaths=__UPLOAD_DIR__ __APP_DIR__/current/.next
+
+[Install]
+WantedBy=multi-user.target
