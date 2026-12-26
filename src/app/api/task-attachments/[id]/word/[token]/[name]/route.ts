@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { contentDisposition, isWordFile, wordMimeType } from "@/lib/internal-docs/logic";
 import { verifyWordToken } from "@/lib/internal-docs/word-token";
-import { fileStream } from "@/lib/internal-docs/serve";
+import type { DownloadableFile } from "@/lib/upload";
 import { locateTaskAttachmentFile } from "@/lib/tasks/attachment-serve";
 import { getTaskAttachment } from "@/server/queries/task-attachments";
 
@@ -9,7 +9,7 @@ export const runtime = "nodejs";
 
 type Ctx = { params: Promise<{ id: string; token: string; name: string }> };
 
-type Resolved = { error: NextResponse } | { error?: undefined; headers: Headers; path: string };
+type Resolved = { error: NextResponse } | { error?: undefined; headers: Headers; file: DownloadableFile };
 
 /**
  * "Wordda oçiş" uçun fayl manzili. Word hujjatni brauzer kukisiz yuklab oladi, şuning uçun
@@ -32,13 +32,13 @@ async function resolve(ctx: Ctx): Promise<Resolved> {
   headers.set("Content-Disposition", contentDisposition("inline", found.attachment.fileName));
   headers.set("Cache-Control", "private, no-store");
   headers.set("X-Content-Type-Options", "nosniff");
-  return { headers, path: f.path };
+  return { headers, file: f };
 }
 
 export async function GET(_req: NextRequest, ctx: Ctx) {
   const r = await resolve(ctx);
   if (r.error) return r.error;
-  return new NextResponse(fileStream(r.path), { headers: r.headers });
+  return new NextResponse(await r.file.open(), { headers: r.headers });
 }
 
 export async function HEAD(_req: NextRequest, ctx: Ctx) {

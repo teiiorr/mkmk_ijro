@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
 import { contentDisposition } from "@/lib/internal-docs/logic";
-import { fileStream } from "@/lib/internal-docs/serve";
 import { inlinePreviewMime } from "@/lib/files/file-kind";
 import { loadAttachmentForViewer } from "@/lib/tasks/attachment-serve";
 
@@ -25,5 +24,5 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ id: string 
   headers.set("Content-Disposition", contentDisposition("inline", fileName, req.headers.get("user-agent")));
   headers.set("Cache-Control", "private, no-store");
   headers.set("X-Content-Type-Options", "nosniff");
-  return new NextResponse(fileStream(r.file.path), { headers });
+  return new NextResponse(await r.file.open(), { headers });
 }

@@ -258,7 +258,8 @@
 			"title": "Parolni tiklaş",
 			"submit": "Havolani yuboriş",
 			"sent": "Agar uşbu email mavjud bölsa, havola yuborildi",
-			"backToLogin": "Kirişga qaytiş"
+			"backToLogin": "Kirişga qaytiş",
+			"noMail": "Sayt hozirça xat yubormaydi. Rahbarga ayting: u sizga yangi parol beradi."
 		},
 		"reset": {
 			"title": "Yangi parolni örnatiş",
@@ -1027,7 +1028,11 @@
 		},
 		"invited": "Taklif yuborildi",
 		"sendInvite": "Taklif yuboriş",
-		"changePhoto": "Suratni almaştiriş"
+		"changePhoto": "Suratni almaştiriş",
+		"inviteLink": {
+			"hint": "Uşbu havolani xodimga yuboring, masalan Telegram orqali. Xodim havolani oçib, özi parol qöyadi. Havola 7 kun amal qiladi.",
+			"copy": "Havoladan nusxa oliş"
+		}
 	},
 	"departments": {
 		"pageTitle": "Bölimlar",

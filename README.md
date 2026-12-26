@@ -43,6 +43,20 @@ pnpm dev
 | Сервер, домен, автоматический деплой | [DEPLOY.md](./DEPLOY.md). Адреса сервера нигде не заданы |
 | Приложение для Android | Папка `android`, идентификатор `uz.tashkilot.ijro` |
 
+## Сайт на Vercel
+
+Проект Vercel `mkmk-ijro` подключён к этому репозиторию: каждый push в `main` обновляет сайт. База Neon и
+закрытое хранилище файлов Vercel Blob подключены к проекту, их ключи (`DATABASE_URL`,
+`BLOB_READ_WRITE_TOKEN`) Vercel подставляет сам.
+
+- Остальные настройки заданы в самом проекте: `AUTH_SECRET`, `AUTH_URL`, `APP_URL`, `AUTH_TRUST_HOST`,
+  `OWNER_EMAILS`, `FIRST_DIRECTOR_EMAIL`, `CRON_SECRET`, `MAX_UPLOAD_BYTES`.
+- Vercel пропускает файлы примерно до 4,5 МБ, поэтому `MAX_UPLOAD_BYTES` там 4 МБ.
+- Ежедневные напоминания запускает Vercel в 8:00 по Ташкенту (`vercel.json`, адрес `/api/cron/daily`).
+- Без `SMTP_*` письма не уходят: ссылку-приглашение программа показывает на экране, её отправляют сами.
+- LibreOffice на Vercel нет: ответ в Word остаётся файлом Word, фото превращается в PDF как обычно.
+- После изменения схемы базы: `DATABASE_URL=<DATABASE_URL_UNPOOLED> pnpm db:migrate`.
+
 ## Команды
 
 | Команда | Что делает |

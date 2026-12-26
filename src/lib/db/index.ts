@@ -20,7 +20,9 @@ function getClient(): PgClient {
   if (globalForPg._pgClient) return globalForPg._pgClient;
   const connectionString = process.env.DATABASE_URL;
   if (!connectionString) throw new Error("DATABASE_URL is not set");
-  const client = postgres(connectionString, { max: 10, prepare: false });
+  // Vercel'da nusxalar köp: har biri kiçik pul oladi va böş ulanişni tez yopadi.
+  const serverless = !!process.env.VERCEL;
+  const client = postgres(connectionString, { max: serverless ? 3 : 10, prepare: false, idle_timeout: serverless ? 20 : undefined });
   globalForPg._pgClient = client;
   return client;
 }

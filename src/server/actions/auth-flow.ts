@@ -5,7 +5,7 @@ import crypto from "node:crypto";
 import { db } from "@/lib/db";
 import { users, passwordResetTokens, invitations, notificationSettings, externalCompanies } from "@/lib/db/schema";
 import { hashPassword } from "@/lib/auth/password";
-import { sendMail, renderPasswordResetEmail, renderInvitationEmail } from "@/lib/email";
+import { sendMail, renderPasswordResetEmail } from "@/lib/email";
 
 function token() {
   return crypto.randomBytes(32).toString("hex");
@@ -157,47 +157,4 @@ export async function registerContractor(formData: FormData) {
   });
 
   return { ok: true } as const;
-}
-
-// --- Taklif yaratiş (2-bosqiçda işlatiladi — HR xodim qöşadi) ---
-const createInviteSchema = z.object({
-  email: z.string().email(),
-  fullName: z.string().min(2).max(255),
-  position: z.enum([
-    "direktor",
-    "orinbosar",
-    "koordinator",
-    "bolim_boshligi",
-    "bosh_mutaxassis",
-    "yetakchi_mutaxassis",
-    "mutaxassis",
-    "hr",
-  ]),
-  departmentId: z.string().uuid().optional().nullable(),
-  reportsToUserId: z.string().uuid().optional().nullable(),
-  locale: z.string().default("ru"),
-  invitedByUserId: z.string().uuid(),
-});
-export async function createInvitation(input: z.infer<typeof createInviteSchema>) {
-  const parsed = createInviteSchema.parse(input);
-  const t = token();
-  const expires = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
-  await db.insert(invitations).values({
-    email: parsed.email.toLowerCase(),
-    fullName: parsed.fullName,
-    position: parsed.position,
-    departmentId: parsed.departmentId ?? null,
-    reportsToUserId: parsed.reportsToUserId ?? null,
-    token: t,
-    invitedByUserId: parsed.invitedByUserId,
-    expiresAt: expires,
-  });
-  const link = `${process.env.APP_URL ?? "http://localhost:3000"}/invite/${t}`;
-  const mail = renderInvitationEmail(parsed.fullName, link, parsed.locale);
-  try {
-    await sendMail({ to: parsed.email, subject: mail.subject, html: mail.html });
-  } catch (e) {
-    console.error("sendMail failed", e);
-  }
-  return { ok: true, link } as const;
 }

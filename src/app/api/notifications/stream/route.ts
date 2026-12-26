@@ -7,6 +7,9 @@ export const dynamic = "force-dynamic";
 // Server-Sent Events — foydalanuvchiga yangi bildirishnoma kelganda darhol
 // signal yuboradi. Klient (qo'ng'iroq) buni olib hisobni yangilaydi.
 export async function GET(req: Request) {
+  // Vercel'da nusxalar bir-birini körmaydi va oçiq oqim pulga işlaydi: 204 brauzerga qayta
+  // ulanmaslikni aytadi, hisoblagiç har daqiqada öz-özidan yangilanadi.
+  if (process.env.VERCEL) return new Response(null, { status: 204 });
   const session = await auth();
   if (!session?.user?.id) return new Response("unauthorized", { status: 401 });
   const userId = session.user.id;

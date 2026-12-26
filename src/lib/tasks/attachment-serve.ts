@@ -1,25 +1,25 @@
 import "server-only";
 import { auth } from "@/lib/auth";
-import { statFileForDownload } from "@/lib/upload";
+import { fileForDownload, type DownloadableFile } from "@/lib/upload";
 import { parseTaskAttachmentUrl, taskAttachmentDir } from "@/lib/tasks/attachments";
 import { getTaskAttachment } from "@/server/queries/task-attachments";
 import { canViewTask } from "@/server/queries/task-access";
 
-/** Hujjatning `fileUrl` manzilidan diskdagi faylni topadi (yöl taşqariga çiqa olmaydi). */
-export async function locateTaskAttachmentFile(fileUrl: string): Promise<{ path: string; size: number } | null> {
+/** Hujjatning `fileUrl` manzilidan saqlangan faylni topadi (yöl taşqariga çiqa olmaydi). */
+export async function locateTaskAttachmentFile(fileUrl: string): Promise<DownloadableFile | null> {
   const parsed = parseTaskAttachmentUrl(fileUrl);
   if (!parsed) return null;
-  return statFileForDownload(taskAttachmentDir(parsed.taskId), parsed.fileName);
+  return fileForDownload(taskAttachmentDir(parsed.taskId), parsed.fileName);
 }
 
 type Loaded = NonNullable<Awaited<ReturnType<typeof getTaskAttachment>>>;
 
 /**
- * Sessiya böyiça hujjatni oçiş huquqini (canViewTask) tekşiradi va diskdagi faylni topadi.
+ * Sessiya böyiça hujjatni oçiş huquqini (canViewTask) tekşiradi va saqlangan faylni topadi.
  */
 export async function loadAttachmentForViewer(
   id: string,
-): Promise<{ status: 401 | 403 | 404 } | ({ status: 200; file: { path: string; size: number } } & Loaded)> {
+): Promise<{ status: 401 | 403 | 404 } | ({ status: 200; file: DownloadableFile } & Loaded)> {
   const session = await auth();
   if (!session?.user?.id) return { status: 401 };
   const found = await getTaskAttachment(id);

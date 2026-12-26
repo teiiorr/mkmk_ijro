@@ -70,7 +70,7 @@ const SAFE_ENV = [
   "UPLOAD_DIR", "MAX_UPLOAD_BYTES", "WORKER_APPROACHING_DAYS", "WORKER_STALE_DAYS",
 ];
 // Bular uçun faqat sozlangan/sozlanmagan (ha/yöq) holatini körsatamiz — qiymatini HEÇ QAÇON emas.
-const SECRET_ENV = ["DATABASE_URL", "AUTH_SECRET", "SMTP_USER", "SMTP_PASS", "TELEGRAM_BOT_TOKEN", "TELEGRAM_WEBHOOK_SECRET"];
+const SECRET_ENV = ["DATABASE_URL", "AUTH_SECRET", "SMTP_USER", "SMTP_PASS", "TELEGRAM_BOT_TOKEN", "TELEGRAM_WEBHOOK_SECRET", "BLOB_READ_WRITE_TOKEN", "CRON_SECRET"];
 
 // Standart yöl yöq: BACKUP_DIR sozlanmagan bölsa, zaxira holati "yöq" deb körsatiladi.
 const BACKUP_DIR = process.env.BACKUP_DIR?.trim() || null;

@@ -4,6 +4,11 @@ import { APP_NAME, appNameFor } from "@/lib/brand";
 
 let cached: Transporter | null = null;
 
+/** Poçta ulanganmi. Ulanmagan serverda xat yuborişga urinilmaydi (lokal işda mailpit kutadi). */
+export function mailConfigured(): boolean {
+  return !!process.env.SMTP_HOST || process.env.NODE_ENV !== "production";
+}
+
 export function getTransporter(): Transporter {
   if (cached) return cached;
   const host = process.env.SMTP_HOST ?? "localhost";
@@ -23,6 +28,7 @@ export function getTransporter(): Transporter {
 export type MailAttachment = { filename: string; content: Buffer; contentType?: string };
 
 export async function sendMail(opts: { to: string; subject: string; html: string; text?: string; attachments?: MailAttachment[] }) {
+  if (!mailConfigured()) return;
   const from = process.env.SMTP_FROM ?? `${APP_NAME} <no-reply@ijro-platform.local>`;
   const tx = getTransporter();
   return tx.sendMail({ from, ...opts });

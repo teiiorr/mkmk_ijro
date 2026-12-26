@@ -3,10 +3,11 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { eq } from "drizzle-orm";
 import { db } from "@/lib/db";
-import { randomInt } from "node:crypto";
+import { randomBytes, randomInt } from "node:crypto";
 import {
   users,
   passwordResetTokens,
+  invitations,
   employeeProfiles,
   employeeDocuments,
   positionHistory,
@@ -15,7 +16,7 @@ import {
 import { requireEmployeesAccess, requireUser } from "@/lib/session";
 import { hashPassword } from "@/lib/auth/password";
 import { isOwner } from "@/lib/permissions/owner";
-import { createInvitation } from "@/server/actions/auth-flow";
+import { mailConfigured, renderInvitationEmail, sendMail } from "@/lib/email";
 import { logActivity } from "@/lib/audit";
 import { can } from "@/lib/permissions";
 import { storeFile, deleteFileByUrl } from "@/lib/upload";
@@ -33,7 +34,8 @@ const inviteEmployeeSchema = z.object({
   locale: z.string().default("ru"),
 });
 
-export async function inviteEmployee(formData: FormData): Promise<ActionResult> {
+/** Taklif yaratadi va havolasini qaytaradi: poçta ulanmagan bölsa, rahbar uni xodimga özi yuboradi. */
+export async function inviteEmployee(formData: FormData): Promise<ActionResult<{ link: string; mailed: boolean }>> {
   const me = await requireEmployeesAccess(["direktor", "orinbosar", "hr"]);
   if (!can(me.position, "employees.create")) return { ok: false, error: "forbidden" };
 
@@ -50,24 +52,36 @@ export async function inviteEmployee(formData: FormData): Promise<ActionResult> 
   const existing = await db.select({ id: users.id }).from(users).where(eq(users.email, parsed.data.email)).limit(1);
   if (existing.length > 0) return { ok: false, error: "email_taken" };
 
-  await createInvitation({
-    email: parsed.data.email,
-    fullName: parsed.data.fullName,
+  const { email, fullName, departmentId = null, reportsToUserId = null, locale } = parsed.data;
+  const token = randomBytes(32).toString("hex");
+  await db.insert(invitations).values({
+    email,
+    fullName,
     position: parsed.data.position as Exclude<(typeof POSITIONS)[number], "kontragent">,
-    departmentId: parsed.data.departmentId ?? null,
-    reportsToUserId: parsed.data.reportsToUserId ?? null,
-    locale: parsed.data.locale,
+    departmentId,
+    reportsToUserId,
+    token,
     invitedByUserId: me.id,
+    expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
   });
+  const link = `${process.env.APP_URL ?? "http://localhost:3000"}/invite/${token}`;
+  let mailed = mailConfigured();
+  if (mailed) {
+    const mail = renderInvitationEmail(fullName, link, locale);
+    await sendMail({ to: email, subject: mail.subject, html: mail.html }).catch((e) => {
+      console.error("sendMail failed", e);
+      mailed = false;
+    });
+  }
 
   await logActivity({
     userId: me.id,
     action: "employee.invited",
     entityType: "user",
-    newValue: { email: parsed.data.email, position: parsed.data.position },
+    newValue: { email, position: parsed.data.position },
   });
   revalidatePath("/employees");
-  return { ok: true };
+  return ok({ link, mailed });
 }
 
 // --- Lavozim / bölimni özgartiriş ---

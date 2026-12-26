@@ -1,11 +1,12 @@
 import "server-only";
-import { mkdir, unlink, stat, rm } from "node:fs/promises";
-import { createWriteStream } from "node:fs";
-import { Readable, Transform } from "node:stream";
+import { mkdir, readFile, rename, rm, stat, unlink, writeFile } from "node:fs/promises";
+import { createReadStream, createWriteStream } from "node:fs";
+import { PassThrough, Readable, Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import type { ReadableStream as NodeWebReadableStream } from "node:stream/web";
-import { join, extname, basename, resolve, sep } from "node:path";
+import { basename, dirname, extname, join, relative, resolve, sep } from "node:path";
 import { randomUUID } from "node:crypto";
+import { del, get, head, list, put } from "@vercel/blob";
 import { BLOCKED_UPLOAD_EXTS } from "@/lib/files/file-kind";
 
 const UPLOAD_DIR = process.env.UPLOAD_DIR ?? "./uploads";
@@ -27,58 +28,70 @@ const FORBIDDEN_EXT = new Set(BLOCKED_UPLOAD_EXTS.map((e) => `.${e}`));
 
 export type StoredFile = {
   url: string;
-  diskPath: string;
   fileName: string;
   originalName: string;
   size: number;
   mimeType: string;
 };
 
-export async function storeFile(file: File, subdir: string): Promise<StoredFile> {
-  if (file.size > MAX_BYTES) throw new Error("file_too_large");
-  if (file.size === 0) throw new Error("file_empty");
-  const ext = extname(file.name).toLowerCase();
-  // Standart holda ruxsat: bajariladigan/aktiv-kontent qora röyxatidan boşqa har qanday format.
-  if (FORBIDDEN_EXT.has(ext)) throw new Error("ext_forbidden");
+/**
+ * Fayllar ombori. BLOB_READ_WRITE_TOKEN berilgan bölsa (Vercel), fayllar Vercel Blob omboriga yopiq
+ * (private) rejimda yoziladi: ularni faqat server öqiydi va /api/files orqali ruxsat tekşiruvidan
+ * keyin beradi. Token bölmasa, UPLOAD_DIR diskiga yoziladi. Ikkala holatda ham kalit bir xil:
+ * `<subdir>/<fileName>`, manzil esa `/api/files/<subdir>/<fileName>`.
+ */
+const blobEnabled = () => !!process.env.BLOB_READ_WRITE_TOKEN;
 
-  const targetDir = join(UPLOAD_DIR, subdir);
-  await mkdir(targetDir, { recursive: true });
-  const safeExt = ext || "";
-  const fileName = `${randomUUID()}${safeExt}`;
-  const diskPath = join(targetDir, fileName);
-
-  // Faylni butunlay Buffer'ga yiğmasdan, yuklamani toğridan-toğri diskka stream
-  // qilamiz. Har bir sörov uçun 60–100MB Buffer — aynan serverni ağdarib
-  // tuşiradigan xotira sakraşi; stream esa eng yuqori xotira sarfini past ushlaydi.
-  // Har qanday xatolikda yarim yozilgan faylni öçiramiz, toki buzuq qoldiq qolmasin.
+/** Oqimni omborga yozadi. Xatolikda yarim yozilgan fayl qolmaydi. */
+async function writeObject(key: string, source: Readable, contentType: string): Promise<void> {
+  if (blobEnabled()) {
+    await put(key, source, { access: "private", addRandomSuffix: false, contentType });
+    return;
+  }
+  const path = join(UPLOAD_DIR, key);
+  await mkdir(dirname(path), { recursive: true });
   try {
-    await pipeline(
-      Readable.fromWeb(file.stream() as unknown as NodeWebReadableStream<Uint8Array>),
-      createWriteStream(diskPath)
-    );
+    await pipeline(source, createWriteStream(path));
   } catch (err) {
-    await unlink(diskPath).catch(() => {});
+    await unlink(path).catch(() => {});
     throw err;
   }
+}
 
-  return {
-    url: `/api/files/${subdir}/${fileName}`,
-    diskPath,
-    fileName,
-    originalName: file.name,
-    size: file.size,
-    mimeType: file.type,
-  };
+async function removeObject(key: string): Promise<void> {
+  if (blobEnabled()) await del(key);
+  else await unlink(join(UPLOAD_DIR, key));
 }
 
 /**
- * Faylni toğridan-toğri sörov tanasi (body) stream'idan saqlaydi (butun faylni buffer'ga yiğmasdan).
- * Bu kiçik production serverida katta fayllarni yuklaş uçun xotira jihatidan xavfsiz yöl:
- * baytlar bölaklar (chunk) böyiça request → disk yönalişida oqadi, şuning uçun fayl
- * hajmidan qat'i nazar eng yuqori RAM sarfi past qoladi. Hajm çegarasini stream davomida
- * tekşiradi (yolğon Content-Length katta faylni bizdan yaşirib ötkaza olmaydi) va har
- * qanday xatolikda yarim faylni tözalaydi.
+ * Kelayotgan oqimni xotiraga yiğmasdan omborga uzatadi va hajm çegarasini yöl-yölakay tekşiradi
+ * (yolğon Content-Length bilan katta faylni ötkazib bölmaydi). Yozilgan baytlar sonini qaytaradi.
  */
+async function writeCapped(key: string, input: Readable, contentType: string): Promise<number> {
+  let bytes = 0;
+  const cap = new Transform({
+    transform(chunk: Buffer, _enc, cb) {
+      bytes += chunk.length;
+      if (bytes > MAX_BYTES) cb(new Error("file_too_large"));
+      else cb(null, chunk);
+    },
+  });
+  const source = new PassThrough();
+  const results = await Promise.allSettled([pipeline(input, cap, source), writeObject(key, source, contentType)]);
+  const failed = results.find((r): r is PromiseRejectedResult => r.status === "rejected");
+  if (failed) {
+    await removeObject(key).catch(() => {});
+    throw failed.reason;
+  }
+  return bytes;
+}
+
+export async function storeFile(file: File, subdir: string): Promise<StoredFile> {
+  if (file.size > MAX_BYTES) throw new Error("file_too_large");
+  return storeStream(file.stream(), { fileName: file.name, subdir, mimeType: file.type });
+}
+
+/** Faylni toğridan-toğri sörov tanasi (body) oqimidan saqlaydi: katta fayl ham kam xotira oladi. */
 export async function storeStream(
   body: NodeWebReadableStream<Uint8Array> | ReadableStream<Uint8Array> | null,
   opts: { fileName: string; subdir: string; mimeType?: string | null; declaredSize?: number | null }
@@ -89,47 +102,15 @@ export async function storeStream(
   // Mijozning özi hajm çegarasidan oşganini aytsa, tezda rad etamiz.
   if (opts.declaredSize != null && opts.declaredSize > MAX_BYTES) throw new Error("file_too_large");
 
-  const targetDir = join(UPLOAD_DIR, opts.subdir);
-  await mkdir(targetDir, { recursive: true });
-  const fileName = `${randomUUID()}${ext || ""}`;
-  const diskPath = join(targetDir, fileName);
-
-  let bytes = 0;
-  const cap = new Transform({
-    transform(chunk: Buffer, _enc, cb) {
-      bytes += chunk.length;
-      if (bytes > MAX_BYTES) {
-        cb(new Error("file_too_large"));
-        return;
-      }
-      cb(null, chunk);
-    },
-  });
-
-  try {
-    await pipeline(
-      Readable.fromWeb(body as NodeWebReadableStream<Uint8Array>),
-      cap,
-      createWriteStream(diskPath)
-    );
-  } catch (err) {
-    await unlink(diskPath).catch(() => {});
-    throw err;
-  }
-
-  if (bytes === 0) {
-    await unlink(diskPath).catch(() => {});
+  const fileName = `${randomUUID()}${ext}`;
+  const key = `${opts.subdir}/${fileName}`;
+  const mimeType = opts.mimeType || "application/octet-stream";
+  const size = await writeCapped(key, Readable.fromWeb(body as NodeWebReadableStream<Uint8Array>), mimeType);
+  if (size === 0) {
+    await removeObject(key).catch(() => {});
     throw new Error("file_empty");
   }
-
-  return {
-    url: `/api/files/${opts.subdir}/${fileName}`,
-    diskPath,
-    fileName,
-    originalName: opts.fileName,
-    size: bytes,
-    mimeType: opts.mimeType || "application/octet-stream",
-  };
+  return { url: `/api/files/${key}`, fileName, originalName: opts.fileName, size, mimeType };
 }
 
 /**
@@ -140,33 +121,89 @@ export async function deleteUploadDir(subdir: string): Promise<void> {
   const root = resolve(UPLOAD_DIR);
   const target = resolve(root, subdir);
   if (target === root || !target.startsWith(root + sep)) return;
-  await rm(target, { recursive: true, force: true });
+  if (!blobEnabled()) {
+    await rm(target, { recursive: true, force: true });
+    return;
+  }
+  const prefix = `${relative(root, target).split(sep).join("/")}/`;
+  let cursor: string | undefined;
+  do {
+    const page = await list({ prefix, cursor });
+    if (page.blobs.length > 0) await del(page.blobs.map((b) => b.pathname));
+    cursor = page.hasMore ? page.cursor : undefined;
+  } while (cursor);
 }
 
 export async function deleteFileByUrl(url: string): Promise<void> {
-  const rel = url.replace(/^\/api\/files\//, "");
-  const path = join(UPLOAD_DIR, rel);
   try {
-    await unlink(path);
+    await removeObject(url.replace(/^\/api\/files\//, ""));
   } catch {
-    // e'tibor bermaymiz — allaqaçon yöq
+    // Allaqaçon yöq: eʼtibor bermaymiz.
   }
 }
 
+export type DownloadableFile = {
+  /** Ombordagi kalit, miniatura keşi uçun ham kerak. */
+  key: string;
+  size: number;
+  /** Faylni xotiraga yiğmasdan oqim qilib oçadi. */
+  open(): Promise<ReadableStream<Uint8Array>>;
+};
+
 /**
- * Yuklab oliş uçun saqlangan faylning absolyut yölini va hajmini aniqlaydi — uni
- * xotiraga öqimasdan. Route uni diskdan stream qiladi (createReadStream), şuning
- * uçun 100MB faylni uzatiş 100MB Buffer örniga doimiy bir neça KB RAM sarflaydi.
- * `basename` söralgan nomdan har qanday path traversal'ni olib taşlaydi.
+ * Yuklab oliş uçun saqlangan faylni hajmi bilan topadi, lekin hali öqimaydi: route uni oqim qilib
+ * uzatadi. `basename` söralgan nomdan har qanday path traversal'ni olib taşlaydi.
  */
-export async function statFileForDownload(subdir: string, fileName: string): Promise<{ path: string; size: number } | null> {
-  const safe = basename(fileName);
-  const path = join(UPLOAD_DIR, subdir, safe);
+export async function fileForDownload(subdir: string, fileName: string): Promise<DownloadableFile | null> {
+  const key = `${subdir}/${basename(fileName)}`;
   try {
+    if (blobEnabled()) {
+      const { size } = await head(key);
+      return {
+        key,
+        size,
+        async open() {
+          const file = await get(key, { access: "private" });
+          if (!file || file.statusCode !== 200) throw new Error("not_found");
+          return file.stream;
+        },
+      };
+    }
+    const path = join(UPLOAD_DIR, key);
     const st = await stat(path);
     if (!st.isFile()) return null;
-    return { path, size: st.size };
+    return { key, size: st.size, open: async () => Readable.toWeb(createReadStream(path)) as unknown as ReadableStream<Uint8Array> };
   } catch {
     return null;
+  }
+}
+
+/** Kiçraytirilgan rasmlar keşi (`.thumbs/<nom>`): asosiy fayllar bilan bir omborda. */
+export async function readThumb(name: string): Promise<Buffer | null> {
+  const key = `.thumbs/${name}`;
+  try {
+    if (!blobEnabled()) return await readFile(join(UPLOAD_DIR, key));
+    const file = await get(key, { access: "private" });
+    if (!file || file.statusCode !== 200) return null;
+    return Buffer.from(await new Response(file.stream).arrayBuffer());
+  } catch {
+    return null;
+  }
+}
+
+export async function writeThumb(name: string, data: Buffer): Promise<void> {
+  try {
+    if (blobEnabled()) {
+      await put(`.thumbs/${name}`, data, { access: "private", addRandomSuffix: false, allowOverwrite: true, contentType: "image/webp" });
+      return;
+    }
+    // Avval vaqtinça nom, keyin almaştiriş: yarim yozilgan fayl heç qaçon öqilmaydi.
+    const dir = join(UPLOAD_DIR, ".thumbs");
+    await mkdir(dir, { recursive: true });
+    const tmp = join(dir, `.${name}.${randomUUID()}.tmp`);
+    await writeFile(tmp, data);
+    await rename(tmp, join(dir, name));
+  } catch {
+    // Keş yozilmasa ham rasm köringan böladi.
   }
 }

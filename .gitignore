@@ -27,3 +27,6 @@ tsconfig.tsbuildinfo
 
 # Ichki hujjatlar: shaxsiy maʼlumot bor, repozitoriyga tushmaydi
 /61/
+
+# Vercel
+.vercel
