@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
 import { IconPaperclip } from "@tabler/icons-react";
+import { fileArg } from "@/lib/files/send";
 import { addStagePaymentFiles } from "@/server/actions/stages";
 
 const ACCEPT = ".pdf,.jpg,.jpeg,.png,.webp,.heic,.doc,.docx,.xls,.xlsx";
@@ -37,7 +38,7 @@ export function useInvoiceUpload() {
       for (const [i, file] of files.entries()) {
         if (file.size <= MAX_BYTES) {
           try {
-            const result = await addStagePaymentFiles(paymentId, [file]);
+            const result = await addStagePaymentFiles(paymentId, [await fileArg(file)]);
             if (result.ok) uploaded++;
             else failed.push(`${file.name}: ${actionError(result.error)}`);
           } catch {

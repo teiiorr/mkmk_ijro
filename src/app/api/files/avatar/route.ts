@@ -5,20 +5,11 @@ import { auth } from "@/lib/auth";
 import { canSeeEmployees } from "@/lib/permissions/employees";
 import { db } from "@/lib/db";
 import { users } from "@/lib/db/schema";
-import { storeStream, deleteFileByUrl, isForbiddenExt } from "@/lib/upload";
+import { storeRequest, deleteFileByUrl, isForbiddenExt } from "@/lib/upload";
+import { sameOrigin } from "@/lib/same-origin";
 import { logActivity } from "@/lib/audit";
 
 export const runtime = "nodejs";
-
-function sameOrigin(req: NextRequest): boolean {
-  const origin = req.headers.get("origin");
-  if (!origin) return true;
-  try {
-    return new URL(origin).host === req.headers.get("host");
-  } catch {
-    return false;
-  }
-}
 
 export async function POST(req: NextRequest) {
   const session = await auth();
@@ -45,14 +36,11 @@ export async function POST(req: NextRequest) {
     .limit(1);
   if (!target) return NextResponse.json({ error: "not_found" }, { status: 404 });
 
-  const declared = Number(req.headers.get("content-length"));
   let stored;
   try {
-    stored = await storeStream(req.body, {
+    stored = await storeRequest(req, {
       fileName: name,
       subdir: "avatars",
-      mimeType: mime,
-      declaredSize: Number.isFinite(declared) && declared > 0 ? declared : null,
     });
   } catch (e) {
     const code = e instanceof Error ? e.message : "";

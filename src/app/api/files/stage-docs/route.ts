@@ -4,7 +4,8 @@ import { eq } from "drizzle-orm";
 import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { projectStages, stageDocuments } from "@/lib/db/schema";
-import { storeStream, isForbiddenExt } from "@/lib/upload";
+import { storeRequest, isForbiddenExt } from "@/lib/upload";
+import { sameOrigin } from "@/lib/same-origin";
 import { logActivity } from "@/lib/audit";
 
 export const runtime = "nodejs";
@@ -27,17 +28,6 @@ function normalizeCategory(raw: string | null): string | null {
   if (!raw) return null;
   const v = raw.replace(/\s+/g, " ").trim().slice(0, 120);
   return v.length > 0 ? v : null;
-}
-
-/** Saytlararo POST sörovlarni rad etadi (SameSite=Lax sessiya cookie'si ustidan qöşimça himoya). */
-function sameOrigin(req: NextRequest): boolean {
-  const origin = req.headers.get("origin");
-  if (!origin) return true; // bir xil manbali sörovlar Origin ni yubormasligi mumkin; Lax cookie allaqaçon himoyalaydi
-  try {
-    return new URL(origin).host === req.headers.get("host");
-  } catch {
-    return false;
-  }
 }
 
 /**
@@ -69,14 +59,11 @@ export async function POST(req: NextRequest) {
     .limit(1);
   if (!stage) return NextResponse.json({ error: "not_found" }, { status: 404 });
 
-  const declared = Number(req.headers.get("content-length"));
   let stored;
   try {
-    stored = await storeStream(req.body, {
+    stored = await storeRequest(req, {
       fileName: name,
       subdir: `stage-docs/${stageId}`,
-      mimeType: req.headers.get("content-type"),
-      declaredSize: Number.isFinite(declared) && declared > 0 ? declared : null,
     });
   } catch (e) {
     const code = e instanceof Error ? e.message : "";

@@ -12,6 +12,7 @@ import { Field } from "@/components/ui-biib/Field";
 import { FormMessage } from "@/components/ui-biib/FormMessage";
 import { NativeSelect } from "@/components/ui-biib/NativeSelect";
 import { humanSize } from "@/lib/files/file-kind";
+import { sendFile } from "@/lib/files/send";
 import { compressImage } from "@/lib/images/compress";
 
 const ERRORS = { file_empty: "emptyFile", ext_forbidden: "forbiddenType" } as const;
@@ -69,11 +70,7 @@ export function AddFileButton({
       const query = new URLSearchParams({ ...params, name: ready.name });
       if (kind) query.set("kind", kind);
       if (folder.trim()) query.set("category", folder.trim());
-      const response = await fetch(`/api/files/${endpoint}?${query}`, {
-        method: "POST",
-        headers: { "content-type": ready.type || "application/octet-stream" },
-        body: ready,
-      });
+      const response = await sendFile(`/api/files/${endpoint}?${query}`, ready);
       if (!response.ok) {
         const { error: code } = (await response.json().catch(() => ({}))) as { error?: string };
         const known = ERRORS[code as keyof typeof ERRORS];

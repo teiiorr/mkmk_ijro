@@ -29,6 +29,7 @@ import { Line } from "@/components/ui-biib/Line";
 import { MENU_ITEM } from "@/components/ui-biib/menu";
 import { dayTitle, formatTime, tashkentDayKey } from "@/lib/dates";
 import { humanSize } from "@/lib/files/file-kind";
+import { sendFile } from "@/lib/files/send";
 import { compressImage } from "@/lib/images/compress";
 import { cn } from "@/lib/utils";
 import { deleteProjectMessage, editProjectMessage, postProjectMessage } from "@/server/actions/projects";
@@ -266,11 +267,7 @@ export function ProjectChat({
 
   async function upload(file: File): Promise<Attachment | null> {
     try {
-      const res = await fetch(`/api/files/chat-attachments?${new URLSearchParams({ projectId, name: file.name })}`, {
-        method: "POST",
-        headers: { "content-type": file.type || "application/octet-stream" },
-        body: file,
-      });
+      const res = await sendFile(`/api/files/chat-attachments?${new URLSearchParams({ projectId, name: file.name })}`, file);
       return res.ok ? await res.json() : null;
     } catch {
       return null;

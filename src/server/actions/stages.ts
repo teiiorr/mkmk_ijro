@@ -8,7 +8,8 @@ import { requireProjectEditor, requireUser } from "@/lib/session";
 import { OWNER_EMAILS } from "@/lib/permissions/owner";
 import { logActivity } from "@/lib/audit";
 import { notify } from "@/lib/notifications";
-import { deleteFileByUrl, isForbiddenExt, MAX_UPLOAD_BYTES, storeFile } from "@/lib/upload";
+import { deleteFileByUrl, isForbiddenExt, MAX_UPLOAD_BYTES, readFileArg, storeFile } from "@/lib/upload";
+import type { FileArg } from "@/lib/files/send";
 import { recalcProjectProgress } from "@/lib/projects/recalc";
 import { recordDeadlineChange } from "@/lib/projects/deadline-log";
 import { err, ok, type ActionResult } from "@/lib/action-result";
@@ -625,11 +626,11 @@ export async function addStagePayment(input: z.infer<typeof paymentSchema>): Pro
  * istalgança faktura bölişi mumkin, keraksizi deleteStagePaymentFile bilan alohida öçiriladi.
  * Kutilgan xatolar kod sifatida qaytadi: prod'da tashlangan xato matni mijozga yetib bormaydi.
  */
-export async function addStagePaymentFiles(paymentId: string, files: File[]): Promise<ActionResult> {
+export async function addStagePaymentFiles(paymentId: string, files: FileArg[]): Promise<ActionResult> {
   const me = await requireProjectEditor();
   const id = z.string().uuid().safeParse(paymentId);
   if (!id.success) return err("invalid");
-  const list = (files ?? []).filter((f): f is File => f instanceof File);
+  const list = await Promise.all((files ?? []).map(readFileArg)).catch(() => []);
   if (list.length === 0 || list.some((f) => f.size === 0)) return err("file_empty");
   if (list.some((f) => f.size > MAX_UPLOAD_BYTES)) return err("file_too_large");
   if (list.some((f) => isForbiddenExt(f.name))) return err("ext_forbidden");

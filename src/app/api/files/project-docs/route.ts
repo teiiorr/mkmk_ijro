@@ -4,7 +4,8 @@ import { eq } from "drizzle-orm";
 import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { projects, projectDocuments, PROJECT_DOC_KINDS, type ProjectDocKind } from "@/lib/db/schema";
-import { storeStream, isForbiddenExt } from "@/lib/upload";
+import { storeRequest, isForbiddenExt } from "@/lib/upload";
+import { sameOrigin } from "@/lib/same-origin";
 import { canSeeMoney } from "@/lib/permissions/money";
 import { logActivity } from "@/lib/audit";
 
@@ -21,16 +22,6 @@ const ALLOWED_POSITIONS = new Set([
   "mutaxassis",
   "hr",
 ]);
-
-function sameOrigin(req: NextRequest): boolean {
-  const origin = req.headers.get("origin");
-  if (!origin) return true;
-  try {
-    return new URL(origin).host === req.headers.get("host");
-  } catch {
-    return false;
-  }
-}
 
 /**
  * Loyiha darajasidagi hujjatlar (tahlil / xalqaro tajriba) uçun oqimli yuklash
@@ -61,14 +52,11 @@ export async function POST(req: NextRequest) {
   const [project] = await db.select({ id: projects.id }).from(projects).where(eq(projects.id, projectId)).limit(1);
   if (!project) return NextResponse.json({ error: "not_found" }, { status: 404 });
 
-  const declared = Number(req.headers.get("content-length"));
   let stored;
   try {
-    stored = await storeStream(req.body, {
+    stored = await storeRequest(req, {
       fileName: name,
       subdir: `project-docs/${projectId}`,
-      mimeType: req.headers.get("content-type"),
-      declaredSize: Number.isFinite(declared) && declared > 0 ? declared : null,
     });
   } catch (e) {
     const code = e instanceof Error ? e.message : "";

@@ -8,6 +8,7 @@ import { basename, dirname, extname, join, relative, resolve, sep } from "node:p
 import { randomUUID } from "node:crypto";
 import { del, get, head, list, put } from "@vercel/blob";
 import { BLOCKED_UPLOAD_EXTS } from "@/lib/files/file-kind";
+import { INCOMING_HEADER, type FileArg } from "@/lib/files/send";
 
 const UPLOAD_DIR = process.env.UPLOAD_DIR ?? "./uploads";
 const MAX_BYTES = Number(process.env.MAX_UPLOAD_BYTES ?? 104857600);
@@ -111,6 +112,55 @@ export async function storeStream(
     throw new Error("file_empty");
   }
   return { url: `/api/files/${key}`, fileName, originalName: opts.fileName, size, mimeType };
+}
+
+const INCOMING_KEY = /^incoming\/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
+
+/** Brauzer oldindan yuklagan katta faylning kaliti (`lib/files/send.ts`). Boşqa hech qanday kalit ötmaydi. */
+export const isIncomingKey = (key: unknown): key is string => typeof key === "string" && INCOMING_KEY.test(key);
+
+/** Oldindan yuklangan faylni oçib `read` ga beradi, keyin vaqtinça nusxasini öçiradi. */
+async function takeIncoming<T>(key: string, read: (stream: ReadableStream<Uint8Array>) => Promise<T>): Promise<T> {
+  if (!blobEnabled() || !isIncomingKey(key)) throw new Error("file_empty");
+  const file = await get(key, { access: "private" });
+  if (!file || file.statusCode !== 200) throw new Error("file_empty");
+  try {
+    return await read(file.stream);
+  } finally {
+    await del(key).catch(() => {});
+  }
+}
+
+/** Yuklaş sörovidagi faylni saqlaydi: sörov tanasidan yoki oldindan yuklangan nusxadan. */
+export async function storeRequest(req: Request, opts: { fileName: string; subdir: string }): Promise<StoredFile> {
+  const mimeType = req.headers.get("content-type");
+  const incoming = req.headers.get(INCOMING_HEADER);
+  if (incoming) return takeIncoming(incoming, (stream) => storeStream(stream, { ...opts, mimeType }));
+  const declared = Number(req.headers.get("content-length"));
+  return storeStream(req.body, { ...opts, mimeType, declaredSize: declared > 0 ? declared : null });
+}
+
+/** Server amaliga kelgan faylni qaytaradi: özini yoki oldindan yuklangan nusxasini. */
+export async function readFileArg(arg: FileArg): Promise<File> {
+  if (arg instanceof File) return arg;
+  const bytes = await takeIncoming(arg.incoming, (stream) => new Response(stream).arrayBuffer());
+  return new File([bytes], String(arg.name), { type: String(arg.type) });
+}
+
+/** Tugallanmagan yuklaşlardan qolgan, bir kundan eski vaqtinça fayllarni öçiradi. */
+export async function cleanIncoming(): Promise<number> {
+  if (!blobEnabled()) return 0;
+  const before = Date.now() - 24 * 60 * 60 * 1000;
+  let removed = 0;
+  let cursor: string | undefined;
+  do {
+    const page = await list({ prefix: "incoming/", cursor });
+    const old = page.blobs.filter((b) => b.uploadedAt.getTime() < before).map((b) => b.pathname);
+    if (old.length > 0) await del(old);
+    removed += old.length;
+    cursor = page.hasMore ? page.cursor : undefined;
+  } while (cursor);
+  return removed;
 }
 
 /**

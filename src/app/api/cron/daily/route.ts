@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { timingSafeEqual } from "node:crypto";
 import { db } from "@/lib/db";
+import { cleanIncoming } from "@/lib/upload";
 import { runDailyJobs } from "../../../../../scripts/daily-jobs";
 
 export const runtime = "nodejs";
@@ -20,5 +21,7 @@ function isAuthorized(header: string | null, secret: string): boolean {
 export async function GET(req: NextRequest) {
   const secret = process.env.CRON_SECRET;
   if (!secret || !isAuthorized(req.headers.get("authorization"), secret)) return new NextResponse("unauthorized", { status: 401 });
-  return NextResponse.json({ ok: true, results: await runDailyJobs(db) });
+  const results = await runDailyJobs(db);
+  const incoming = await cleanIncoming().catch(() => null);
+  return NextResponse.json({ ok: true, results: { ...results, "incoming-files": incoming } });
 }

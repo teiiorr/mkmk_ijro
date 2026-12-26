@@ -19,7 +19,8 @@ import { postProjectMessage } from "@/server/actions/projects";
 import { TASK_PRIORITIES } from "@/lib/permissions/tasks";
 import { logActivity } from "@/lib/audit";
 import { notify } from "@/lib/notifications";
-import { deleteFileByUrl, deleteUploadDir, storeFile } from "@/lib/upload";
+import { deleteFileByUrl, deleteUploadDir, readFileArg, storeFile } from "@/lib/upload";
+import type { FileArg } from "@/lib/files/send";
 import { isOwner } from "@/lib/permissions/owner";
 import { toPdfIfPossible } from "@/lib/files/to-pdf";
 import { nextRegistrationNumber } from "@/lib/tasks/registration-number";
@@ -256,7 +257,7 @@ const responseSchema = z.object({
 // Faqat javobning özi yuklagan fayl (task-responses/...) öçiriladi.
 const ownResponseFile = (url: string | null) => !!url && url.includes("/task-responses/");
 
-export async function submitTaskResponse(input: z.infer<typeof responseSchema>, file?: File | null): Promise<ActionResult> {
+export async function submitTaskResponse(input: z.infer<typeof responseSchema>, arg?: FileArg | null): Promise<ActionResult> {
   const me = await requireUser();
   const parsed = responseSchema.parse(input);
 
@@ -271,6 +272,7 @@ export async function submitTaskResponse(input: z.infer<typeof responseSchema>, 
     .limit(1);
 
   let stored: { url: string; name: string } | null | undefined = parsed.keepFile ? undefined : null;
+  const file = arg ? await readFileArg(arg) : null;
   if (file && file.size > 0) {
     // Rasm va ofis hujjatlari javobda PDF bölib saqlanadi (aylantirib bölmasa, asl fayl).
     const saved = await storeFile(await toPdfIfPossible(file), `task-responses/${parsed.taskId}`);

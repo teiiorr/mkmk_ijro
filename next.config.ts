@@ -4,7 +4,11 @@ import createNextIntlPlugin from "next-intl/plugin";
 
 const withNextIntl = createNextIntlPlugin("./src/i18n/request.ts");
 
+// Vercel Blob ulangan bölsa, katta fayllar brauzerdan toğridan-toğri omborga yuklanadi (lib/files/send.ts).
+const directUploads = !!process.env.BLOB_READ_WRITE_TOKEN;
+
 const nextConfig: NextConfig = {
+  env: { NEXT_PUBLIC_DIRECT_UPLOADS: directUploads ? "1" : "" },
   reactStrictMode: true,
   // standalone copies only what's needed into .next/standalone for prod.
   // Pair with `cp -r .next/static .next/standalone/.next/static && cp -r public .next/standalone/public`
@@ -45,7 +49,7 @@ const nextConfig: NextConfig = {
               "script-src 'self' 'unsafe-inline' 'unsafe-eval'",
               "style-src 'self' 'unsafe-inline'",
               "font-src 'self' data: https://fonts.gstatic.com",
-              "connect-src 'self' ws: wss:",
+              `connect-src 'self' ws: wss:${directUploads ? " https://vercel.com/api/blob/" : ""}`,
               "frame-ancestors 'none'",
               "base-uri 'self'",
             ].join("; "),

@@ -50,8 +50,9 @@ pnpm dev
 `BLOB_READ_WRITE_TOKEN`) Vercel подставляет сам.
 
 - Остальные настройки заданы в самом проекте: `AUTH_SECRET`, `AUTH_URL`, `APP_URL`, `AUTH_TRUST_HOST`,
-  `OWNER_EMAILS`, `FIRST_DIRECTOR_EMAIL`, `CRON_SECRET`, `MAX_UPLOAD_BYTES`.
-- Vercel пропускает файлы примерно до 4,5 МБ, поэтому `MAX_UPLOAD_BYTES` там 4 МБ.
+  `OWNER_EMAILS`, `FIRST_DIRECTOR_EMAIL`, `CRON_SECRET`, `MAX_UPLOAD_BYTES` (100 МБ на файл).
+- Vercel не пропускает запросы больше 4,5 МБ, поэтому файлы больше 4 МБ браузер отправляет сразу в хранилище
+  (`src/lib/files/send.ts`).
 - Ежедневные напоминания запускает Vercel в 8:00 по Ташкенту (`vercel.json`, адрес `/api/cron/daily`).
 - Без `SMTP_*` письма не уходят: ссылку-приглашение программа показывает на экране, её отправляют сами.
 - LibreOffice на Vercel нет: ответ в Word остаётся файлом Word, фото превращается в PDF как обычно.

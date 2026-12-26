@@ -15,6 +15,7 @@ import { Input } from "@/components/ui-biib/Input";
 import { NativeSelect } from "@/components/ui-biib/NativeSelect";
 import { formatDate } from "@/lib/dates";
 import { humanSize } from "@/lib/files/file-kind";
+import { fileArg } from "@/lib/files/send";
 import { deleteEmployeeDocument, uploadEmployeeDocument } from "@/server/actions/employees";
 
 type Doc = { id: string; title: string; documentType: string; fileUrl: string; fileSize: number | null; uploadedAt: Date | string };
@@ -36,7 +37,7 @@ export function DocumentsTab({ userId, documents, canEdit }: { userId: string; d
     if (!file) return;
     start(async () => {
       try {
-        const r = await uploadEmployeeDocument(userId, String(fd.get("type")), String(fd.get("title")).trim(), file);
+        const r = await uploadEmployeeDocument(userId, String(fd.get("type")), String(fd.get("title")).trim(), await fileArg(file));
         if (!r.ok) { toast.error(t(`common.actionErrors.${r.error}` as "common.actionErrors.not_found")); return; }
         toast.success(t("common.saved"));
         setOpen(false);

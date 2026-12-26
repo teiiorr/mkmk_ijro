@@ -12,6 +12,7 @@ import { Field } from "@/components/ui-biib/Field";
 import { Section } from "@/components/ui-biib/Section";
 import { Status, type StatusTone } from "@/components/ui-biib/Status";
 import { Textarea } from "@/components/ui-biib/Textarea";
+import { fileArg } from "@/lib/files/send";
 import { submitTaskResponse, withdrawTaskResponse } from "@/server/actions/tasks";
 import { formatDateTime } from "@/lib/dates";
 
@@ -54,7 +55,7 @@ export function MyResponseCard({ taskId, myStatus, responseText, responseFileUrl
     const wasEditing = editing && !!responseSubmittedAt;
     start(async () => {
       try {
-        const res = await submitTaskResponse({ taskId, responseText: text, keepFile: wasEditing && !dropFile }, file);
+        const res = await submitTaskResponse({ taskId, responseText: text, keepFile: wasEditing && !dropFile }, file && (await fileArg(file)));
         if (!res.ok) {
           toast.error(t("tasks.response.error"), { description: actionError(res.error) });
           return;

@@ -9,6 +9,7 @@ import { Button } from "@/components/ui-biib/Button";
 import { Card } from "@/components/ui-biib/Card";
 import { Field } from "@/components/ui-biib/Field";
 import { Textarea } from "@/components/ui-biib/Textarea";
+import { sendFile } from "@/lib/files/send";
 import { formatDate } from "@/lib/dates";
 import { updateContractorNotes } from "@/server/actions/projects";
 import { StudioLogo } from "./studio-list";
@@ -60,11 +61,7 @@ function LogoCard({ companyId, logoUrl }: { companyId: string; logoUrl: string |
     if (!file.type.startsWith("image/")) return;
     setUploading(true);
     try {
-      const res = await fetch(`/api/files/studio-logo?companyId=${companyId}&name=${encodeURIComponent(file.name)}`, {
-        method: "POST",
-        body: file,
-        headers: { "Content-Type": file.type },
-      });
+      const res = await sendFile(`/api/files/studio-logo?companyId=${companyId}&name=${encodeURIComponent(file.name)}`, file);
       if (!res.ok) throw new Error("upload failed");
       toast.success(t("logoSaved"));
       router.refresh();

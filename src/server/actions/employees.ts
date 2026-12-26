@@ -19,7 +19,8 @@ import { isOwner } from "@/lib/permissions/owner";
 import { mailConfigured, renderInvitationEmail, sendMail } from "@/lib/email";
 import { logActivity } from "@/lib/audit";
 import { can } from "@/lib/permissions";
-import { storeFile, deleteFileByUrl } from "@/lib/upload";
+import { storeFile, deleteFileByUrl, readFileArg } from "@/lib/upload";
+import type { FileArg } from "@/lib/files/send";
 import { type ActionResult, err, ok } from "@/lib/action-result";
 
 const internalPositions = POSITIONS.filter((p) => p !== "kontragent");
@@ -257,10 +258,10 @@ export async function upsertEmployeeProfile(input: z.infer<typeof profileSchema>
 }
 
 // --- Xodim hujjatini yuklaş ---
-export async function uploadEmployeeDocument(userId: string, documentType: string, title: string, file: File): Promise<ActionResult<{ id: string; url: string }>> {
+export async function uploadEmployeeDocument(userId: string, documentType: string, title: string, file: FileArg): Promise<ActionResult<{ id: string; url: string }>> {
   const me = await requireEmployeesAccess(["direktor", "orinbosar", "hr"]);
   if (!can(me.position, "hr.documents")) return { ok: false, error: "forbidden" };
-  const stored = await storeFile(file, `employee-docs/${userId}`);
+  const stored = await storeFile(await readFileArg(file), `employee-docs/${userId}`);
   const inserted = await db
     .insert(employeeDocuments)
     .values({
