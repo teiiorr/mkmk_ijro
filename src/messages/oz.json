@@ -249,6 +249,7 @@
 			"password": "Parol",
 			"totp": "2FA kodi",
 			"submit": "Kiriş",
+			"skip": "Parolsiz kiriş",
 			"forgot": "Parolni unutdingizmi?",
 			"registerContractor": "Studiya sifatida röyxatdan ötiş",
 			"invalid": "Email yoki parol notöğri",

@@ -249,6 +249,7 @@
 			"password": "Пароль",
 			"totp": "Код 2FA",
 			"submit": "Войти",
+			"skip": "Войти без пароля",
 			"forgot": "Забыли пароль?",
 			"registerContractor": "Регистрация студии",
 			"invalid": "Неверный email или пароль",

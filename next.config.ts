@@ -8,7 +8,11 @@ const withNextIntl = createNextIntlPlugin("./src/i18n/request.ts");
 const directUploads = !!process.env.BLOB_READ_WRITE_TOKEN;
 
 const nextConfig: NextConfig = {
-  env: { NEXT_PUBLIC_DIRECT_UPLOADS: directUploads ? "1" : "" },
+  env: {
+    NEXT_PUBLIC_DIRECT_UPLOADS: directUploads ? "1" : "",
+    // Parolsiz kiriş tugmasi: src/lib/auth/index.ts
+    NEXT_PUBLIC_SKIP_LOGIN: process.env.SKIP_LOGIN_EMAIL ? "1" : "",
+  },
   reactStrictMode: true,
   // standalone copies only what's needed into .next/standalone for prod.
   // Pair with `cp -r .next/static .next/standalone/.next/static && cp -r public .next/standalone/public`

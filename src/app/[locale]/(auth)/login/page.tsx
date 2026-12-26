@@ -11,25 +11,31 @@ import { Input } from "@/components/ui-biib/Input";
 import { FormMessage } from "@/components/ui-biib/FormMessage";
 import { AuthShell, AUTH_LINK } from "../_components/auth-shell";
 
+/** Parolsiz kiriş tugmasi faqat SKIP_LOGIN_EMAIL bilan yiğilgan nusxada bor. */
+const SKIP_LOGIN = process.env.NEXT_PUBLIC_SKIP_LOGIN === "1";
+
 export default function LoginPage() {
   const t = useTranslations();
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
-  const [pending, setPending] = useState(false);
+  const [pending, setPending] = useState<"credentials" | "skip" | null>(null);
   const [showTotp, setShowTotp] = useState(false);
 
-  async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
+  function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    setError(null);
-    setPending(true);
     const fd = new FormData(e.currentTarget);
-    const res = await signIn("credentials", {
+    void enter("credentials", {
       email: String(fd.get("email") ?? ""),
       password: String(fd.get("password") ?? ""),
       totp: String(fd.get("totp") ?? ""),
-      redirect: false,
     });
-    setPending(false);
+  }
+
+  async function enter(provider: "credentials" | "skip", data: Record<string, string>) {
+    setError(null);
+    setPending(provider);
+    const res = await signIn(provider, { ...data, redirect: false });
+    setPending(null);
     if (res?.error) {
       setError(t("auth.login.invalid"));
       return;
@@ -101,9 +107,14 @@ export default function LoginPage() {
 
         <FormMessage tone="error">{error}</FormMessage>
 
-        <Button type="submit" variant="primary" size="56" loading={pending} className="w-full">
+        <Button type="submit" variant="primary" size="56" loading={pending === "credentials"} className="w-full">
           {t("auth.login.submit")}
         </Button>
+        {SKIP_LOGIN && (
+          <Button type="button" variant="glass" size="56" loading={pending === "skip"} className="w-full" onClick={() => void enter("skip", {})}>
+            {t("auth.login.skip")}
+          </Button>
+        )}
       </form>
     </AuthShell>
   );

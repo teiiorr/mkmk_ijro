@@ -45,6 +45,24 @@ const credsSchema = z.object({
   totp: z.string().optional(),
 });
 
+// Parolsiz kiriş: kiriş sahifasidagi tugma darrov şu hisobni oçadi. Faqat mahalliy nusxa uçun:
+// oçiq saytda manzilni bilgan har kim kirib oladi. Özgaruvçi berilmasa, bu yöl umuman yöq.
+const SKIP_LOGIN_EMAIL = process.env.SKIP_LOGIN_EMAIL?.trim().toLowerCase();
+
+/** Sessiyaga yoziladigan maydonlar. */
+const sessionUser = (user: typeof users.$inferSelect) => ({
+  id: user.id,
+  email: user.email,
+  fullName: user.fullName,
+  // Platforma egasi bazadagi lavozimidan qat'i nazar direktor huquqlari bilan kiradi.
+  position: effectivePosition(user.email, user.position),
+  departmentId: user.departmentId,
+  status: user.status,
+  languagePreference: user.languagePreference,
+  themePreference: user.themePreference,
+  twoFactorEnabled: user.twoFactorEnabled,
+});
+
 export const { handlers, auth, signIn, signOut } = NextAuth({
   session: { strategy: "jwt", maxAge: 60 * 60 * 24 * 30 },
   pages: { signIn: "/login" },
@@ -110,20 +128,21 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           languagePreference: user.languagePreference,
         });
 
-        return {
-          id: user.id,
-          email: user.email,
-          fullName: user.fullName,
-          // Platforma egasi bazadagi lavozimidan qat'i nazar direktor huquqlari bilan kiradi.
-          position: effectivePosition(user.email, user.position),
-          departmentId: user.departmentId,
-          status: user.status,
-          languagePreference: user.languagePreference,
-          themePreference: user.themePreference,
-          twoFactorEnabled: user.twoFactorEnabled,
-        };
+        return sessionUser(user);
       },
     }),
+    ...(SKIP_LOGIN_EMAIL
+      ? [
+          Credentials({
+            id: "skip",
+            credentials: {},
+            authorize: async () => {
+              const [user] = await db.select().from(users).where(eq(users.email, SKIP_LOGIN_EMAIL)).limit(1);
+              return user?.status === "active" ? sessionUser(user) : null;
+            },
+          }),
+        ]
+      : []),
   ],
   callbacks: {
     jwt: async ({ token, user }) => {
