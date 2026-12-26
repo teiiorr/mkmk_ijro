@@ -55,7 +55,7 @@ export function InviteEmployeeForm({ departments, managers }: { departments: { i
       <div className="rise-in flex flex-col gap-4">
         <p className="text-[var(--ink-2)]">{t("employees.inviteLink.hint")}</p>
         <code className="select-all break-all rounded-[var(--radius-control)] bg-[var(--surface-2)] px-4 py-4 font-mono text-[var(--ink)]">{link}</code>
-        <div className="flex justify-end gap-2">
+        <div className="flex flex-wrap-reverse justify-end gap-2">
           <Button variant="ghost" onClick={() => router.push("/employees")}>{t("common.close")}</Button>
           <Button icon={copied ? IconCheck : IconCopy} onClick={() => void copy(link)}>{copied ? t("common.copy.success") : t("employees.inviteLink.copy")}</Button>
         </div>
