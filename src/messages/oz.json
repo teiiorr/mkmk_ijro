@@ -1458,7 +1458,6 @@
 			"search": "Loyiha nomi yoki holati",
 			"empty": "Hali joriy holat kiritilmagan",
 			"notSet": "Holat kiritilmagan",
-			"count": "{n} ta loyiha",
 			"more": "Yana {n} ta"
 		},
 		"workload": {

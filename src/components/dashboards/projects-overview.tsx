@@ -19,7 +19,7 @@ export async function ProjectsOverview() {
   const maxType = Math.max(1, ...byType.map((r) => r.count));
 
   return (
-    <Section title={t("dashboard.manager.projectsByStatus")} meta={t("dashboard.currentStatus.count", { n: total })}>
+    <Section title={t("dashboard.manager.projectsByStatus")} meta={total}>
       <div className="flex flex-col gap-4 lg:gap-5">
         <Card>
           <div className="flex h-3 gap-0.5 overflow-hidden rounded-[var(--radius-s)]" aria-hidden>
@@ -27,9 +27,9 @@ export async function ProjectsOverview() {
               <span key={s.key} className="h-full min-w-1" style={{ flex: `${byStatus[s.key]} 1 0%`, background: s.color }} />
             ))}
           </div>
-          <ul className="mt-3 grid grid-cols-2 gap-x-3 lg:grid-cols-4 lg:gap-x-8">
+          <ul className="mt-3 grid grid-cols-[repeat(2,minmax(0,auto))] gap-x-3 lg:grid-cols-4 lg:gap-x-8">
             {PROJECT_STATUS_CHART.map((s) => (
-              <li key={s.key}>
+              <li key={s.key} className="min-w-0">
                 <Link
                   href={`/projects?status=${s.key}`}
                   className="-mx-2 flex min-h-11 items-center gap-1.5 rounded-[var(--radius-control)] px-2 transition-colors [@media(hover:hover)]:hover:bg-[var(--surface-2)]"
